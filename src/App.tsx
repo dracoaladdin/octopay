@@ -1,0 +1,527 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
+import {
+  ConnectedAccounts,
+  MascotMood,
+  Payment,
+  Project,
+  SavedPerson,
+} from './types';
+import {
+  formatRobux,
+  formatUSD,
+  loadAccounts,
+  loadPayments,
+  loadPeople,
+  loadProjects,
+  saveAccounts,
+  savePayments,
+  savePeople,
+  saveProjects,
+} from './lib/storage';
+import { SoundProvider, useSound } from './lib/sounds';
+import { SpatialRail, WorkspaceTab } from './components/SpatialRail';
+import { HeroStage } from './components/HeroStage';
+import { AnalyticsSection } from './components/AnalyticsSection';
+import { PaymentList } from './components/PaymentList';
+import { PaymentDrawer } from './components/PaymentDrawer';
+import { SendPaymentSection } from './components/SendPaymentSection';
+import { PeopleDirectory } from './components/PeopleDirectory';
+import { ProjectsSection } from './components/ProjectsSection';
+import { DynamicIsland, IslandEvent } from './components/DynamicIsland';
+import { CommandPalette } from './components/CommandPalette';
+import { SkyBackdrop } from './components/SkyBackdrop';
+
+function OctoPaySpatialOS() {
+  const { muted, toggleMute, play } = useSound();
+
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('octopay_theme');
+      if (saved) return saved === 'dark';
+      return false; // Default to vivid Aero Sky light theme so the sky backdrop shines immediately
+    } catch {
+      return false;
+    }
+  });
+
+  const [tab, setTab] = useState<WorkspaceTab>('overview');
+  const [sendRail, setSendRail] = useState<'cashapp' | 'roblox'>('cashapp');
+  const [payments, setPayments] = useState<Payment[]>(() => loadPayments());
+  const [projects, setProjects] = useState<Project[]>(() => loadProjects());
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [drawerProjectId, setDrawerProjectId] = useState<string | undefined>(undefined);
+  const [accounts, setAccounts] = useState<ConnectedAccounts>(() => loadAccounts());
+  const [savedPeople, setSavedPeople] = useState<SavedPerson[]>(() => loadPeople());
+  const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [editingPayment, setEditingPayment] = useState<Payment | null>(null);
+  const [prefillRecipient, setPrefillRecipient] = useState<SavedPerson | null>(null);
+
+  const [mascotMood, setMascotMood] = useState<MascotMood>('idle');
+  const [mascotMsg, setMascotMsg] = useState<string>('Click or hold Octo · Press ⌘K to jump');
+  const [burstKey, setBurstKey] = useState(0);
+  const [islandEvent, setIslandEvent] = useState<IslandEvent | null>(null);
+
+  const moodTimerRef = useRef<number | null>(null);
+  const islandTimerRef = useRef<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      localStorage.setItem('octopay_theme', isDark ? 'dark' : 'light');
+    } catch {}
+  }, [isDark]);
+
+  useEffect(() => savePayments(payments), [payments]);
+  useEffect(() => saveProjects(projects), [projects]);
+  useEffect(() => saveAccounts(accounts), [accounts]);
+  useEffect(() => savePeople(savedPeople), [savedPeople]);
+
+  // Global Cmd+K / Ctrl+K shortcut
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        play('open');
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [play]);
+
+  const pushIsland = (title: string, subtitle?: string, tone: IslandEvent['tone'] = 'success') => {
+    const id = `isl-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    setIslandEvent({ id, title, subtitle, tone });
+    if (islandTimerRef.current) window.clearTimeout(islandTimerRef.current);
+    islandTimerRef.current = window.setTimeout(() => setIslandEvent(null), 3200);
+  };
+
+  const triggerMascot = (mood: MascotMood, msg: string, celebrate = false) => {
+    setMascotMood(mood);
+    setMascotMsg(msg);
+    if (celebrate) setBurstKey((k) => k + 1);
+    if (moodTimerRef.current) window.clearTimeout(moodTimerRef.current);
+    moodTimerRef.current = window.setTimeout(() => setMascotMood('idle'), 3200);
+  };
+
+  // BoardUI click-origin circular reveal theme toggle
+  const handleToggleTheme = (e: React.MouseEvent<HTMLButtonElement>) => {
+    play('toggle');
+    const next = !isDark;
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+    };
+    if (!doc.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setIsDark(next);
+      return;
+    }
+
+    const x = e.clientX;
+    const y = e.clientY;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    const transition = doc.startViewTransition(() => setIsDark(next));
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 440,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          }
+        );
+      })
+      .catch(() => {});
+  };
+
+  const totals = useMemo(() => {
+    let usd = 0;
+    let usdCount = 0;
+    let robux = 0;
+    let robuxCount = 0;
+    const peopleSet = new Set<string>();
+
+    for (const p of payments) {
+      if (p.currency === 'robux') {
+        robux += p.amount;
+        robuxCount += 1;
+      } else {
+        usd += p.amount;
+        usdCount += 1;
+      }
+      for (const s of p.shares) {
+        if (s.name.trim()) peopleSet.add(s.name.trim().toLowerCase());
+      }
+    }
+
+    return {
+      usd,
+      usdCount,
+      robux,
+      robuxCount,
+      peopleCount: peopleSet.size,
+      totalCount: payments.length,
+    };
+  }, [payments]);
+
+  const handleSavePayment = (payment: Payment) => {
+    const isEdit = payments.some((p) => p.id === payment.id);
+    setPayments((prev) =>
+      isEdit ? prev.map((p) => (p.id === payment.id ? payment : p)) : [payment, ...prev]
+    );
+    const amtLabel =
+      payment.currency === 'robux' ? formatRobux(payment.amount) : formatUSD(payment.amount);
+    triggerMascot('excited', `${isEdit ? 'Updated' : 'Logged'} ${amtLabel}!`, !isEdit);
+    pushIsland(
+      isEdit ? 'Payment updated' : `Logged ${amtLabel}`,
+      payment.title,
+      payment.currency === 'robux' ? 'robux' : 'success'
+    );
+  };
+
+  const handleDeletePayment = (id: string) => {
+    setPayments((prev) => prev.filter((p) => p.id !== id));
+    triggerMascot('sad', 'Payment removed from ledger.');
+    pushIsland('Payment deleted', 'Totals updated automatically.', 'info');
+  };
+
+  const handleAddProject = (project: Project) => {
+    setProjects((prev) => [project, ...prev]);
+    triggerMascot('happy', `Created project "${project.name}"!`);
+    pushIsland('Project created', project.name, 'success');
+  };
+
+  const handleDeleteProject = (projectId: string) => {
+    setProjects((prev) => prev.filter((p) => p.id !== projectId));
+    setPayments((prev) =>
+      prev.map((pay) => (pay.projectId === projectId ? { ...pay, projectId: undefined } : pay))
+    );
+    triggerMascot('sad', 'Project removed (logs kept in Ledger).');
+    pushIsland('Project deleted', 'Payments remain in your main ledger.', 'info');
+  };
+
+  const handleOpenProject = (projectId: string) => {
+    setActiveProjectId(projectId);
+    setTab('projects');
+    const proj = projects.find((p) => p.id === projectId);
+    if (proj) {
+      triggerMascot('happy', `Opened ${proj.name} workspace!`);
+      pushIsland(proj.name, 'Opened project logs', 'info');
+    }
+  };
+
+  const handleExportJson = () => {
+    play('pop');
+    const blob = new Blob(
+      [
+        JSON.stringify(
+          { projects, payments, accounts, savedPeople, exportedAt: new Date().toISOString() },
+          null,
+          2
+        ),
+      ],
+      { type: 'application/json' }
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `octopay-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    triggerMascot('happy', 'Backup JSON downloaded!');
+    pushIsland('Backup exported', 'Saved to your Downloads folder.', 'info');
+  };
+
+  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        if (Array.isArray(parsed.payments)) setPayments(parsed.payments);
+        if (Array.isArray(parsed.projects)) setProjects(parsed.projects);
+        if (Array.isArray(parsed.savedPeople)) setSavedPeople(parsed.savedPeople);
+        if (parsed.accounts) setAccounts((prev) => ({ ...prev, ...parsed.accounts }));
+        play('success');
+        triggerMascot('excited', 'Backup restored cleanly!', true);
+        pushIsland('Backup restored', `${parsed.payments?.length ?? 0} payments imported`, 'success');
+      } catch {
+        pushIsland('Import failed', 'Please pick a valid OctoPay JSON file.', 'info');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const openLogDrawer = (projId?: string) => {
+    setEditingPayment(null);
+    setDrawerProjectId(projId);
+    setDrawerOpen(true);
+  };
+
+  return (
+    <div className="relative min-h-screen">
+      {/* Full-Bleed Futuristic Sky & Translucent Glass Ribbons */}
+      <SkyBackdrop isDark={isDark} />
+
+      {/* Hidden JSON Restore Input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/json"
+        className="hidden"
+        onChange={handleImportJson}
+      />
+
+      {/* Floating Left Spatial Glass Rail (Desktop) & Bottom Liquid Dock (Mobile) */}
+      <SpatialRail
+        tab={tab}
+        onSelectTab={(next) => {
+          setTab(next);
+          if (next === 'send') {
+            triggerMascot('thinking', 'Pick Cash App or Roblox Gamepass to send.');
+          }
+        }}
+        isDark={isDark}
+        onToggleTheme={handleToggleTheme}
+        muted={muted}
+        onToggleMute={toggleMute}
+        onLogPayment={() =>
+          openLogDrawer(tab === 'projects' && activeProjectId ? activeProjectId : undefined)
+        }
+        onOpenCommand={() => setCmdOpen(true)}
+        onExport={handleExportJson}
+        onImport={() => fileInputRef.current?.click()}
+      />
+
+      {/* Open-Sky Floating iPhone Dynamic Island */}
+      <DynamicIsland
+        totalUsd={totals.usd}
+        totalRobux={totals.robux}
+        activeEvent={islandEvent}
+        onQuickLog={() =>
+          openLogDrawer(tab === 'projects' && activeProjectId ? activeProjectId : undefined)
+        }
+        onQuickSend={() => setTab('send')}
+        onQuickProjects={() => setTab('projects')}
+      />
+
+      {/* Main Spatial Canvas (No top header wall — sky breathes edge-to-edge!) */}
+      <main className="relative z-10 max-w-[1160px] mx-auto px-5 sm:px-8 lg:pl-28 lg:pr-10 pt-6 pb-28 lg:pb-14">
+        <AnimatePresence mode="wait">
+          {tab === 'overview' && (
+            <motion.div
+              key="space-overview"
+              initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, y: -8, filter: 'blur(4px)', transition: { duration: 0.14 } }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-9"
+            >
+              <HeroStage
+                totalUsd={totals.usd}
+                usdCount={totals.usdCount}
+                totalRobux={totals.robux}
+                robuxCount={totals.robuxCount}
+                totalLogs={totals.totalCount}
+                projectCount={projects.length}
+                peopleCount={totals.peopleCount}
+                accounts={accounts}
+                mascotMood={mascotMood}
+                mascotMsg={mascotMsg}
+                burstKey={burstKey}
+                onMascotPoke={(_label, line) => setMascotMsg(line)}
+                onMascotCelebrate={(line) => {
+                  setBurstKey((k) => k + 1);
+                  setMascotMsg(line);
+                  pushIsland('Octo Supercharged!', 'Hold & release energy unlocked', 'info');
+                }}
+                onLogPayment={() => openLogDrawer(undefined)}
+                onQuickSendCashApp={() => {
+                  setSendRail('cashapp');
+                  setTab('send');
+                }}
+                onQuickSendRoblox={() => {
+                  setSendRail('roblox');
+                  setTab('send');
+                }}
+              />
+
+              <AnalyticsSection
+                payments={payments}
+                savedPeople={savedPeople}
+                selectedPerson={selectedPerson}
+                onSelectPerson={setSelectedPerson}
+              />
+
+              <PaymentList
+                payments={payments}
+                projects={projects}
+                savedPeople={savedPeople}
+                selectedPerson={selectedPerson}
+                onSelectPayment={(p) => {
+                  setEditingPayment(p);
+                  setDrawerProjectId(undefined);
+                  setDrawerOpen(true);
+                }}
+                onOpenProject={handleOpenProject}
+                onAddNew={() => openLogDrawer(undefined)}
+              />
+            </motion.div>
+          )}
+
+          {tab === 'projects' && (
+            <motion.div
+              key="space-projects"
+              initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, y: -8, filter: 'blur(4px)', transition: { duration: 0.14 } }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="pt-14"
+            >
+              <ProjectsSection
+                projects={projects}
+                payments={payments}
+                savedPeople={savedPeople}
+                activeProjectId={activeProjectId}
+                onSelectProject={setActiveProjectId}
+                onAddProject={handleAddProject}
+                onDeleteProject={handleDeleteProject}
+                onSelectPayment={(p) => {
+                  setEditingPayment(p);
+                  setDrawerProjectId(undefined);
+                  setDrawerOpen(true);
+                }}
+                onLogPaymentForProject={(projId) => openLogDrawer(projId)}
+              />
+            </motion.div>
+          )}
+
+          {tab === 'send' && (
+            <motion.div
+              key="space-send"
+              initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, y: -8, filter: 'blur(4px)', transition: { duration: 0.14 } }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="pt-14"
+            >
+              <SendPaymentSection
+                accounts={accounts}
+                onUpdateAccounts={(next) => {
+                  setAccounts(next);
+                  pushIsland(
+                    'Account linked',
+                    next.cashappTag || `@${next.robloxUsername}`,
+                    'success'
+                  );
+                }}
+                projects={projects}
+                savedPeople={savedPeople}
+                initialRail={sendRail}
+                prefillRecipient={prefillRecipient}
+                onLogPayment={handleSavePayment}
+                onMascotReact={(mood, msg) => triggerMascot(mood, msg, mood === 'excited')}
+              />
+            </motion.div>
+          )}
+
+          {tab === 'people' && (
+            <motion.div
+              key="space-people"
+              initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, y: -8, filter: 'blur(4px)', transition: { duration: 0.14 } }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="pt-14 space-y-5"
+            >
+              <div>
+                <h2 className="font-display text-[22px] font-semibold tracking-tight text-white sky-text">
+                  People & Share Directory
+                </h2>
+                <p className="text-[13px] text-white/85 sky-text">
+                  Everyone on your commission splits — saved $cashtags, Roblox usernames, and total share earnings.
+                </p>
+              </div>
+
+              <PeopleDirectory
+                payments={payments}
+                savedPeople={savedPeople}
+                onSavePeople={(next) => {
+                  setSavedPeople(next);
+                  pushIsland('Directory updated', 'Saved collaborator handles', 'success');
+                }}
+                onQuickPay={(person) => {
+                  setPrefillRecipient(person);
+                  setSendRail(person.cashtag ? 'cashapp' : 'roblox');
+                  setTab('send');
+                  triggerMascot('thinking', `Pre-filled payment for ${person.name}!`);
+                }}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+
+      {/* Slide-Over Log / Edit Payment Drawer */}
+      <PaymentDrawer
+        open={drawerOpen}
+        editingPayment={editingPayment}
+        defaultProjectId={drawerProjectId}
+        projects={projects}
+        savedPeople={savedPeople}
+        onClose={() => setDrawerOpen(false)}
+        onSave={handleSavePayment}
+        onDelete={handleDeletePayment}
+      />
+
+      {/* Cmd+K Liquid Glass Command Palette */}
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        projects={projects}
+        payments={payments}
+        savedPeople={savedPeople}
+        onLogPayment={() => openLogDrawer(undefined)}
+        onGoSend={() => setTab('send')}
+        onOpenProject={handleOpenProject}
+        onEditPayment={(pay) => {
+          setEditingPayment(pay);
+          setDrawerProjectId(undefined);
+          setDrawerOpen(true);
+        }}
+        onPayPerson={(person) => {
+          setPrefillRecipient(person);
+          setSendRail(person.cashtag ? 'cashapp' : 'roblox');
+          setTab('send');
+        }}
+        onExport={handleExportJson}
+      />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <SoundProvider>
+        <OctoPaySpatialOS />
+      </SoundProvider>
+    </MotionConfig>
+  );
+}

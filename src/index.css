@@ -1,0 +1,502 @@
+@import "tailwindcss";
+
+:root {
+  /* Apple iOS 26 Liquid Glass × Frutiger Aero Sky (Light Mode) */
+  --bg: #1c6ed8;
+  --glass-bg: rgba(255, 255, 255, 0.62);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.78);
+  --glass-inset: rgba(255, 255, 255, 0.44);
+  --glass-hover: rgba(255, 255, 255, 0.84);
+  --surface: rgba(255, 255, 255, 0.66);
+  --surface-subtle: rgba(235, 247, 255, 0.48);
+
+  --fg: #071934;
+  --fg-secondary: #20426d;
+  --fg-muted: #4b6e99;
+
+  --border: rgba(255, 255, 255, 0.74);
+  --border-strong: rgba(255, 255, 255, 0.95);
+  --hairline: rgba(11, 48, 110, 0.1);
+
+  --shadow-card:
+    0 1.5px 0 rgba(255, 255, 255, 0.95) inset,
+    0 -1px 0 rgba(12, 62, 140, 0.08) inset,
+    0 16px 40px rgba(7, 41, 104, 0.16),
+    0 2px 6px rgba(7, 41, 104, 0.08);
+  --shadow-float:
+    0 1.5px 0 rgba(255, 255, 255, 0.98) inset,
+    0 -1px 0 rgba(12, 62, 140, 0.1) inset,
+    0 28px 64px rgba(5, 34, 88, 0.24),
+    0 6px 18px rgba(5, 34, 88, 0.12);
+
+  --accent: #0a58dc;
+  --accent-glow: rgba(10, 88, 220, 0.36);
+  --accent-fg: #ffffff;
+  --cashapp: #00b85c;
+  --cashapp-bg: rgba(0, 184, 92, 0.15);
+  --roblox: #4f46e5;
+  --roblox-bg: rgba(79, 70, 229, 0.15);
+  --other: #0284c7;
+  --other-bg: rgba(2, 132, 199, 0.15);
+  --danger: #e11d48;
+  --danger-bg: rgba(225, 29, 72, 0.13);
+  --success: #059669;
+  --success-bg: rgba(5, 150, 105, 0.15);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 0.6, 1);
+
+  /* ── Jakub Antalik transitions-ds semantic motion tokens ── */
+  --duration-stagger: 40ms;
+  --duration-micro: 80ms;
+  --duration-quick: 150ms;
+  --duration-fast: 250ms;
+  --duration-medium: 350ms;
+  --duration-slow: 400ms;
+
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --ease-bounce-strong: cubic-bezier(0.34, 3.85, 0.64, 1);
+  --motion-hover-in: 120ms;
+  --motion-hover-out: 200ms;
+  --motion-press: 80ms;
+  --motion-release: 150ms;
+  --motion-press-scale: 0.97;
+  --motion-press-scale-icon: 0.95;
+  --motion-ease: var(--ease-smooth-out);
+  --motion-ease-swap: ease-in-out;
+  --motion-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --motion-blur-swap: 2px;
+
+  /* Error shake tokens (transitions-ds 12-error-state-shake) */
+  --shake-distance: 6px;
+  --shake-overshoot: 4px;
+  --shake-dur-a: 80ms;
+  --shake-dur-b: 60ms;
+}
+
+.dark {
+  /* Apple iOS 26 Liquid Glass × Stratosphere Night (Dark Mode) */
+  --bg: #040d21;
+  --glass-bg: rgba(8, 20, 46, 0.56);
+  --glass-bg-elevated: rgba(11, 26, 58, 0.78);
+  --glass-inset: rgba(16, 36, 76, 0.46);
+  --glass-hover: rgba(22, 48, 98, 0.7);
+  --surface: rgba(8, 20, 46, 0.58);
+  --surface-subtle: rgba(16, 36, 76, 0.46);
+
+  --fg: #f2f8ff;
+  --fg-secondary: #aecdf2;
+  --fg-muted: #769ac7;
+
+  --border: rgba(186, 230, 253, 0.22);
+  --border-strong: rgba(186, 230, 253, 0.44);
+  --hairline: rgba(186, 230, 253, 0.12);
+
+  --shadow-card:
+    0 1.5px 0 rgba(224, 242, 254, 0.24) inset,
+    0 -1px 0 rgba(56, 189, 248, 0.08) inset,
+    0 18px 44px rgba(2, 8, 23, 0.54),
+    0 2px 8px rgba(2, 8, 23, 0.36);
+  --shadow-float:
+    0 1.5px 0 rgba(224, 242, 254, 0.32) inset,
+    0 -1px 0 rgba(56, 189, 248, 0.14) inset,
+    0 30px 68px rgba(2, 8, 23, 0.74),
+    0 8px 20px rgba(2, 8, 23, 0.48);
+
+  --accent: #38bdf8;
+  --accent-glow: rgba(56, 189, 248, 0.42);
+  --accent-fg: #03152c;
+  --cashapp: #22e07a;
+  --cashapp-bg: rgba(34, 224, 122, 0.17);
+  --roblox: #818cf8;
+  --roblox-bg: rgba(129, 140, 248, 0.2);
+  --other: #38bdf8;
+  --other-bg: rgba(56, 189, 248, 0.17);
+  --danger: #fb7185;
+  --danger-bg: rgba(251, 113, 133, 0.17);
+  --success: #34d399;
+  --success-bg: rgba(52, 211, 153, 0.17);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* =====================================================
+   TRUE SPATIAL LIQUID GLASS SURFACES (visionOS / iOS 26)
+   ===================================================== */
+.glass-panel {
+  position: relative;
+  background: var(--glass-bg);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.glass-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.08) 20%,
+    transparent 48%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.dark .glass-panel::before {
+  background: linear-gradient(
+    180deg,
+    rgba(224, 242, 254, 0.18) 0%,
+    rgba(125, 211, 252, 0.03) 22%,
+    transparent 50%
+  );
+}
+
+.glass-panel > * {
+  position: relative;
+  z-index: 1;
+}
+
+.glass-rail {
+  background: var(--glass-bg-elevated);
+  backdrop-filter: blur(32px) saturate(210%);
+  -webkit-backdrop-filter: blur(32px) saturate(210%);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-float);
+}
+
+.glass-inset {
+  background: var(--glass-inset);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48);
+}
+
+.dark .glass-inset {
+  box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.15);
+}
+
+/* Liquid Droplet Sliding Pill */
+.liquid-pill {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(228, 244, 255, 0.9) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    0 3px 12px rgba(8, 44, 108, 0.16);
+}
+
+.dark .liquid-pill {
+  background: linear-gradient(
+    180deg,
+    rgba(56, 189, 248, 0.34) 0%,
+    rgba(28, 62, 132, 0.54) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(224, 242, 254, 0.4),
+    0 3px 14px rgba(2, 8, 23, 0.5);
+}
+
+/* Liquid Metal Specular Sheen Button */
+.metal-btn {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    inset 0 1.5px 0.5px rgba(255, 255, 255, 0.5),
+    0 8px 24px -4px var(--accent-glow);
+}
+
+.metal-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 16%,
+    rgba(255, 255, 255, 0.52) 45%,
+    rgba(186, 230, 253, 0.3) 54%,
+    transparent 76%
+  );
+  transform: translateX(-135%);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.metal-btn:hover::after {
+  transform: translateX(135%);
+}
+
+/* Sky-readable text shadow for floating open-sky typography */
+.sky-text {
+  text-shadow: 0 2px 18px rgba(4, 20, 56, 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+input:focus:not(:focus-visible),
+select:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible) {
+  outline: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@keyframes aeroRibbonFloat {
+  0% {
+    transform: translate3d(0px, 0px, 0) scale(1.02);
+  }
+  50% {
+    transform: translate3d(10px, -10px, 0) scale(1.045);
+  }
+  100% {
+    transform: translate3d(0px, 0px, 0) scale(1.02);
+  }
+}
+
+.aero-ribbon-float {
+  animation: aeroRibbonFloat 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes aeroBorderBeam {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.aero-border-beam {
+  animation: aeroBorderBeam 6.5s linear infinite;
+  will-change: transform;
+}
+
+@keyframes prismaticSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.prismatic-ring-spin {
+  animation: prismaticSpin 3.5s linear infinite;
+}
+
+/* =====================================================
+   JAKUB ANTALIK TRANSITIONS-DS MICRO-INTERACTIONS
+   ===================================================== */
+
+/* 39-button-press-and-hover: 80ms press dip, 150ms smooth release, hover gated to fine pointers */
+.t-press {
+  transition:
+    scale var(--motion-release) var(--motion-ease),
+    background-color var(--motion-hover-out) ease,
+    color var(--motion-hover-out) ease,
+    border-color var(--motion-hover-out) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .t-press:hover:not(:disabled) {
+    transition-duration: var(--motion-release), var(--motion-hover-in), var(--motion-hover-in), var(--motion-hover-in);
+  }
+}
+.t-press:active:not(:disabled) {
+  scale: var(--motion-press-scale);
+  transition-duration: var(--motion-press), var(--motion-hover-in), var(--motion-hover-in), var(--motion-hover-in);
+}
+.t-press--icon:active:not(:disabled) {
+  scale: var(--motion-press-scale-icon);
+}
+
+/* 53-copy-to-clipboard: cross-blur icon swap on exact same coordinate */
+.t-copy-btn {
+  position: relative;
+}
+.t-copy-btn .t-copy-svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: center;
+  transition:
+    opacity 280ms var(--motion-ease),
+    transform 280ms var(--motion-ease),
+    filter 280ms var(--motion-ease);
+}
+.t-copy-btn[data-copied="false"] .t-copy-icon,
+.t-copy-btn[data-copied="true"] .t-copy-check {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+  filter: blur(0px);
+}
+.t-copy-btn[data-copied="false"] .t-copy-check,
+.t-copy-btn[data-copied="true"] .t-copy-icon {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.25);
+  filter: blur(4px);
+}
+
+/* 12-error-state-shake: exact 4-leg percussive shake (80+60+80+60 = 280ms) */
+@keyframes t-input-shake {
+  0% {
+    transform: translateX(0);
+    animation-timing-function: var(--ease-smooth-out);
+  }
+  28.57% {
+    transform: translateX(var(--shake-distance));
+    animation-timing-function: var(--ease-smooth-out);
+  }
+  57.14% {
+    transform: translateX(calc(var(--shake-distance) * -1));
+    animation-timing-function: var(--ease-smooth-out);
+  }
+  78.57% {
+    transform: translateX(var(--shake-overshoot));
+    animation-timing-function: var(--ease-smooth-out);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+.t-shake {
+  animation: t-input-shake 280ms linear;
+}
+
+/* 48-list-row arrival highlight flash so the eye locks onto newly logged payments */
+@keyframes t-row-flash {
+  0% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 28px var(--accent-glow);
+  }
+  100% {
+    box-shadow: var(--shadow-card);
+  }
+}
+.t-row-new {
+  animation: t-row-flash 1200ms var(--ease-smooth-out);
+}
+
+/* 11-avatar-group-hover: bouncy fan-out on hover */
+.t-avatar-stack .t-avatar-item {
+  transition: transform 280ms var(--ease-bounce), margin 240ms var(--motion-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .t-avatar-stack:hover .t-avatar-item {
+    margin-left: 2px;
+  }
+  .t-avatar-stack .t-avatar-item:hover {
+    transform: translateY(-4px) scale(1.14);
+    z-index: 10;
+  }
+}
+
+/* 40-button-loading: label stays in flow to lock width, spinner/check cross-blur on top */
+.t-load-btn {
+  position: relative;
+}
+.t-load-label,
+.t-load-icon {
+  transition:
+    opacity 200ms var(--motion-ease-swap),
+    scale 200ms var(--motion-ease-swap),
+    filter 200ms var(--motion-ease-swap);
+}
+.t-load-icon {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  scale: 0.6;
+  filter: blur(2px);
+}
+.t-load-btn[data-state="loading"] .t-load-label,
+.t-load-btn[data-state="done"] .t-load-label {
+  opacity: 0;
+  scale: 0.6;
+  filter: blur(2px);
+}
+.t-load-btn[data-state="loading"] .t-load-spin,
+.t-load-btn[data-state="done"] .t-load-done {
+  opacity: 1;
+  scale: 1;
+  filter: blur(0);
+}
+
+/* Ozzy Galaxy Effort shimmering cell animation */
+@keyframes ozzyGalaxyPulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+.ozzy-galaxy-cell {
+  animation: ozzyGalaxyPulse 1.6s ease-in-out infinite;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
