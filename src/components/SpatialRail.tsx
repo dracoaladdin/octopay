@@ -137,13 +137,13 @@ export function SpatialRail({
         {/* Top Floating Brand Capsule (2D Black & White Octopus) */}
         <button
           type="button"
-          onPointerEnter={(e) => aimTip('OctoPay Home', e.currentTarget)}
+          onPointerEnter={(e) => aimTip('Inkful Home', e.currentTarget)}
           onClick={() => {
             play('tap');
             onSelectTab('overview');
           }}
           className="glass-rail t-press t-press--icon w-14 h-14 rounded-[20px] flex items-center justify-center cursor-pointer"
-          aria-label="OctoPay Home"
+          aria-label="Inkful Home"
         >
           <HeaderOctopusLogo isDark={isDark} size={34} />
         </button>

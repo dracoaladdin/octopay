@@ -29,7 +29,7 @@ export function HeaderOctopusLogo({ isDark, size = 34 }: HeaderOctopusLogoProps)
       transition={springs.playful}
       className="relative flex items-center justify-center shrink-0 select-none"
       style={{ width: size, height: size }}
-      aria-label="OctoPay 2D octopus logo"
+      aria-label="Inkful 2D octopus logo"
     >
       <BloubBot
         shape="octopus"

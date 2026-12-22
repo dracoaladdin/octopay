@@ -262,7 +262,7 @@ export function DynamicIsland({
                         style={{ background: 'var(--accent)' }}
                       />
                       <span className="text-[12.5px] font-semibold tracking-tight">
-                        OctoPay Live
+                        Inkful Live
                       </span>
                     </div>
                     <button

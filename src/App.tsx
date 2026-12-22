@@ -203,7 +203,7 @@ function OctoPayWorkspace({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `octopay-${currentUser.username}-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `inkful-${currentUser.username}-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     triggerMascot('happy', 'Backup JSON downloaded!');
@@ -225,7 +225,7 @@ function OctoPayWorkspace({
         triggerMascot('excited', 'Backup restored cleanly!', true);
         pushIsland('Backup restored', `${parsed.payments?.length ?? 0} payments imported`, 'success');
       } catch {
-        pushIsland('Import failed', 'Please pick a valid OctoPay JSON file.', 'info');
+        pushIsland('Import failed', 'Please pick a valid Inkful JSON file.', 'info');
       }
     };
     reader.readAsText(file);
@@ -312,7 +312,7 @@ function OctoPayWorkspace({
                 onMascotCelebrate={(line) => {
                   setBurstKey((k) => k + 1);
                   setMascotMsg(line);
-                  pushIsland('Octo Supercharged!', 'Hold & release energy unlocked', 'info');
+                  pushIsland('Inkful Supercharged!', 'Hold & release energy unlocked', 'info');
                 }}
                 onLogPayment={() => openLogDrawer(undefined)}
                 onQuickSendCashApp={() => {

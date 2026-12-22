@@ -109,7 +109,7 @@ export function AuthGate({
       {/* Brand pill */}
       <div className="glass-rail rounded-full px-4 py-2 mb-6 inline-flex items-center gap-2.5">
         <HeaderOctopusLogo isDark={isDark} size={28} />
-        <span className="font-display text-[15px] font-semibold tracking-tight">OctoPay</span>
+        <span className="font-display text-[15px] font-semibold tracking-tight">Inkful</span>
       </div>
 
       {/* Main Liquid Glass Auth Card */}
@@ -140,7 +140,7 @@ export function AuthGate({
               {mode === 'signup' && !hasExistingUsers
                 ? 'The first account automatically gets full Owner permissions.'
                 : mode === 'signup'
-                  ? 'Sign up to access your personal OctoPay workspace.'
+                  ? 'Sign up to access your personal Inkful workspace.'
                   : 'Sign in to access your payments, projects & shares.'}
             </p>
           </div>
