@@ -19,6 +19,11 @@ import {
   savePeople,
   saveProjects,
 } from './lib/storage';
+import {
+  UserAccount,
+  getCurrentUser,
+  logoutAccount,
+} from './lib/auth';
 import { SoundProvider, useSound } from './lib/sounds';
 import { SpatialRail, WorkspaceTab } from './components/SpatialRail';
 import { HeroStage } from './components/HeroStage';
@@ -28,31 +33,35 @@ import { PaymentDrawer } from './components/PaymentDrawer';
 import { SendPaymentSection } from './components/SendPaymentSection';
 import { PeopleDirectory } from './components/PeopleDirectory';
 import { ProjectsSection } from './components/ProjectsSection';
+import { OwnerAdminSection } from './components/OwnerAdminSection';
+import { AuthGate } from './components/AuthGate';
 import { DynamicIsland, IslandEvent } from './components/DynamicIsland';
 import { CommandPalette } from './components/CommandPalette';
 import { SkyBackdrop } from './components/SkyBackdrop';
 
-function OctoPaySpatialOS() {
+function OctoPayWorkspace({
+  currentUser,
+  isDark,
+  onToggleTheme,
+  onLogout,
+}: {
+  currentUser: UserAccount;
+  isDark: boolean;
+  onToggleTheme: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onLogout: () => void;
+}) {
   const { muted, toggleMute, play } = useSound();
-
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('octopay_theme');
-      if (saved) return saved === 'dark';
-      return false; // Default to vivid Aero Sky light theme so the sky backdrop shines immediately
-    } catch {
-      return false;
-    }
-  });
+  const uid = currentUser.id;
+  const isOwner = currentUser.role === 'owner';
 
   const [tab, setTab] = useState<WorkspaceTab>('overview');
   const [sendRail, setSendRail] = useState<'cashapp' | 'roblox'>('cashapp');
-  const [payments, setPayments] = useState<Payment[]>(() => loadPayments());
-  const [projects, setProjects] = useState<Project[]>(() => loadProjects());
+  const [payments, setPayments] = useState<Payment[]>(() => loadPayments(uid));
+  const [projects, setProjects] = useState<Project[]>(() => loadProjects(uid));
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [drawerProjectId, setDrawerProjectId] = useState<string | undefined>(undefined);
-  const [accounts, setAccounts] = useState<ConnectedAccounts>(() => loadAccounts());
-  const [savedPeople, setSavedPeople] = useState<SavedPerson[]>(() => loadPeople());
+  const [accounts, setAccounts] = useState<ConnectedAccounts>(() => loadAccounts(uid));
+  const [savedPeople, setSavedPeople] = useState<SavedPerson[]>(() => loadPeople(uid));
   const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -61,7 +70,9 @@ function OctoPaySpatialOS() {
   const [prefillRecipient, setPrefillRecipient] = useState<SavedPerson | null>(null);
 
   const [mascotMood, setMascotMood] = useState<MascotMood>('idle');
-  const [mascotMsg, setMascotMsg] = useState<string>('Click or hold Octo · Press ⌘K to jump');
+  const [mascotMsg, setMascotMsg] = useState<string>(
+    `Welcome, ${currentUser.displayName}${isOwner ? ' (Owner)' : ''} · Press ⌘K to jump`
+  );
   const [burstKey, setBurstKey] = useState(0);
   const [islandEvent, setIslandEvent] = useState<IslandEvent | null>(null);
 
@@ -69,19 +80,11 @@ function OctoPaySpatialOS() {
   const islandTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
-    try {
-      localStorage.setItem('octopay_theme', isDark ? 'dark' : 'light');
-    } catch {}
-  }, [isDark]);
+  useEffect(() => savePayments(payments, uid), [payments, uid]);
+  useEffect(() => saveProjects(projects, uid), [projects, uid]);
+  useEffect(() => saveAccounts(accounts, uid), [accounts, uid]);
+  useEffect(() => savePeople(savedPeople, uid), [savedPeople, uid]);
 
-  useEffect(() => savePayments(payments), [payments]);
-  useEffect(() => saveProjects(projects), [projects]);
-  useEffect(() => saveAccounts(accounts), [accounts]);
-  useEffect(() => savePeople(savedPeople), [savedPeople]);
-
-  // Global Cmd+K / Ctrl+K shortcut
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -107,45 +110,6 @@ function OctoPaySpatialOS() {
     if (celebrate) setBurstKey((k) => k + 1);
     if (moodTimerRef.current) window.clearTimeout(moodTimerRef.current);
     moodTimerRef.current = window.setTimeout(() => setMascotMood('idle'), 3200);
-  };
-
-  // BoardUI click-origin circular reveal theme toggle
-  const handleToggleTheme = (e: React.MouseEvent<HTMLButtonElement>) => {
-    play('toggle');
-    const next = !isDark;
-    const doc = document as Document & {
-      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
-    };
-    if (!doc.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setIsDark(next);
-      return;
-    }
-
-    const x = e.clientX;
-    const y = e.clientY;
-    const endRadius = Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y)
-    );
-
-    const transition = doc.startViewTransition(() => setIsDark(next));
-    transition.ready
-      .then(() => {
-        document.documentElement.animate(
-          {
-            clipPath: [
-              `circle(0px at ${x}px ${y}px)`,
-              `circle(${endRadius}px at ${x}px ${y}px)`,
-            ],
-          },
-          {
-            duration: 440,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            pseudoElement: '::view-transition-new(root)',
-          }
-        );
-      })
-      .catch(() => {});
   };
 
   const totals = useMemo(() => {
@@ -239,7 +203,7 @@ function OctoPaySpatialOS() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `octopay-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `octopay-${currentUser.username}-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     triggerMascot('happy', 'Backup JSON downloaded!');
@@ -275,11 +239,7 @@ function OctoPaySpatialOS() {
   };
 
   return (
-    <div className="relative min-h-screen">
-      {/* Full-Bleed Futuristic Sky & Translucent Glass Ribbons */}
-      <SkyBackdrop isDark={isDark} />
-
-      {/* Hidden JSON Restore Input */}
+    <>
       <input
         ref={fileInputRef}
         type="file"
@@ -288,7 +248,6 @@ function OctoPaySpatialOS() {
         onChange={handleImportJson}
       />
 
-      {/* Floating Left Spatial Glass Rail (Desktop) & Bottom Liquid Dock (Mobile) */}
       <SpatialRail
         tab={tab}
         onSelectTab={(next) => {
@@ -298,7 +257,9 @@ function OctoPaySpatialOS() {
           }
         }}
         isDark={isDark}
-        onToggleTheme={handleToggleTheme}
+        isOwner={isOwner}
+        username={currentUser.username}
+        onToggleTheme={onToggleTheme}
         muted={muted}
         onToggleMute={toggleMute}
         onLogPayment={() =>
@@ -307,9 +268,12 @@ function OctoPaySpatialOS() {
         onOpenCommand={() => setCmdOpen(true)}
         onExport={handleExportJson}
         onImport={() => fileInputRef.current?.click()}
+        onLogout={() => {
+          play('close');
+          onLogout();
+        }}
       />
 
-      {/* Open-Sky Floating iPhone Dynamic Island */}
       <DynamicIsland
         totalUsd={totals.usd}
         totalRobux={totals.robux}
@@ -321,7 +285,6 @@ function OctoPaySpatialOS() {
         onQuickProjects={() => setTab('projects')}
       />
 
-      {/* Main Spatial Canvas (No top header wall — sky breathes edge-to-edge!) */}
       <main className="relative z-10 max-w-[1160px] mx-auto px-5 sm:px-8 lg:pl-28 lg:pr-10 pt-6 pb-28 lg:pb-14">
         <AnimatePresence mode="wait">
           {tab === 'overview' && (
@@ -475,10 +438,22 @@ function OctoPaySpatialOS() {
               />
             </motion.div>
           )}
+
+          {tab === 'admin' && isOwner && (
+            <motion.div
+              key="space-admin"
+              initial={{ opacity: 0, y: 12, filter: 'blur(6px)' }}
+              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+              exit={{ opacity: 0, y: -8, filter: 'blur(4px)', transition: { duration: 0.14 } }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="pt-14"
+            >
+              <OwnerAdminSection currentUser={currentUser} onNotify={pushIsland} />
+            </motion.div>
+          )}
         </AnimatePresence>
       </main>
 
-      {/* Slide-Over Log / Edit Payment Drawer */}
       <PaymentDrawer
         open={drawerOpen}
         editingPayment={editingPayment}
@@ -490,7 +465,6 @@ function OctoPaySpatialOS() {
         onDelete={handleDeletePayment}
       />
 
-      {/* Cmd+K Liquid Glass Command Palette */}
       <CommandPalette
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
@@ -512,6 +486,90 @@ function OctoPaySpatialOS() {
         }}
         onExport={handleExportJson}
       />
+    </>
+  );
+}
+
+function OctoPayRoot() {
+  const { play } = useSound();
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => getCurrentUser());
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('octopay_theme');
+      if (saved) return saved === 'dark';
+      return false;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    try {
+      localStorage.setItem('octopay_theme', isDark ? 'dark' : 'light');
+    } catch {}
+  }, [isDark]);
+
+  const handleToggleTheme = (e: React.MouseEvent<HTMLButtonElement>) => {
+    play('toggle');
+    const next = !isDark;
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { ready: Promise<void> };
+    };
+    if (!doc.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setIsDark(next);
+      return;
+    }
+
+    const x = e.clientX;
+    const y = e.clientY;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    const transition = doc.startViewTransition(() => setIsDark(next));
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${endRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 440,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            pseudoElement: '::view-transition-new(root)',
+          }
+        );
+      })
+      .catch(() => {});
+  };
+
+  return (
+    <div className="relative min-h-screen">
+      <SkyBackdrop isDark={isDark} />
+
+      {currentUser ? (
+        <OctoPayWorkspace
+          key={currentUser.id}
+          currentUser={currentUser}
+          isDark={isDark}
+          onToggleTheme={handleToggleTheme}
+          onLogout={() => {
+            logoutAccount();
+            setCurrentUser(null);
+          }}
+        />
+      ) : (
+        <AuthGate
+          isDark={isDark}
+          onToggleTheme={handleToggleTheme}
+          onAuthenticated={(user) => setCurrentUser(user)}
+        />
+      )}
     </div>
   );
 }
@@ -520,7 +578,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <SoundProvider>
-        <OctoPaySpatialOS />
+        <OctoPayRoot />
       </SoundProvider>
     </MotionConfig>
   );

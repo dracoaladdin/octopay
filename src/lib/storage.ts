@@ -1,9 +1,9 @@
 import { ConnectedAccounts, Payment, Project, SavedPerson } from '../types';
 
-const PAYMENTS_KEY = 'octopay_payments_v1';
-const PROJECTS_KEY = 'octopay_projects_v1';
-const ACCOUNTS_KEY = 'octopay_accounts_v1';
-const PEOPLE_KEY = 'octopay_people_v1';
+const LEGACY_PAYMENTS_KEY = 'octopay_payments_v1';
+const LEGACY_PROJECTS_KEY = 'octopay_projects_v1';
+const LEGACY_ACCOUNTS_KEY = 'octopay_accounts_v1';
+const LEGACY_PEOPLE_KEY = 'octopay_people_v1';
 const DEMO_PURGED_KEY = 'octopay_demo_purged_v1';
 
 const DEMO_PAYMENT_IDS = new Set(['pay-1', 'pay-2', 'pay-3', 'pay-4', 'pay-5']);
@@ -49,33 +49,29 @@ export const INITIAL_ACCOUNTS: ConnectedAccounts = {
   robloxConnected: false,
 };
 
-/**
- * One-time safe cleanup: strips previously seeded demo items from localStorage
- * while preserving 100% of any real payments, projects, or people the user added.
- */
 function ensureDemoPurged() {
   try {
     if (localStorage.getItem(DEMO_PURGED_KEY) === 'true') return;
 
-    const rawPay = localStorage.getItem(PAYMENTS_KEY);
+    const rawPay = localStorage.getItem(LEGACY_PAYMENTS_KEY);
     if (rawPay) {
       const parsed = JSON.parse(rawPay);
       if (Array.isArray(parsed)) {
         const cleaned = parsed.filter((p: Payment) => !DEMO_PAYMENT_IDS.has(p.id));
-        localStorage.setItem(PAYMENTS_KEY, JSON.stringify(cleaned));
+        localStorage.setItem(LEGACY_PAYMENTS_KEY, JSON.stringify(cleaned));
       }
     }
 
-    const rawProj = localStorage.getItem(PROJECTS_KEY);
+    const rawProj = localStorage.getItem(LEGACY_PROJECTS_KEY);
     if (rawProj) {
       const parsed = JSON.parse(rawProj);
       if (Array.isArray(parsed)) {
         const cleaned = parsed.filter((pr: Project) => !DEMO_PROJECT_IDS.has(pr.id));
-        localStorage.setItem(PROJECTS_KEY, JSON.stringify(cleaned));
+        localStorage.setItem(LEGACY_PROJECTS_KEY, JSON.stringify(cleaned));
       }
     }
 
-    const rawPeople = localStorage.getItem(PEOPLE_KEY);
+    const rawPeople = localStorage.getItem(LEGACY_PEOPLE_KEY);
     if (rawPeople) {
       const parsed = JSON.parse(rawPeople);
       if (Array.isArray(parsed)) {
@@ -83,7 +79,7 @@ function ensureDemoPurged() {
           (person: SavedPerson) =>
             !(person.cashtag && DEMO_PERSON_HANDLES.has(person.cashtag.toLowerCase()))
         );
-        localStorage.setItem(PEOPLE_KEY, JSON.stringify(cleaned));
+        localStorage.setItem(LEGACY_PEOPLE_KEY, JSON.stringify(cleaned));
       }
     }
 
@@ -91,10 +87,37 @@ function ensureDemoPurged() {
   } catch {}
 }
 
-export function loadPayments(): Payment[] {
+function keyFor(base: string, userId?: string): string {
+  return userId ? `${base}__${userId}` : base;
+}
+
+/**
+ * Migrates any pre-auth local data into the newly created Owner's scoped keys
+ * so existing logged payments/projects are never lost.
+ */
+export function migrateLegacyDataToOwner(ownerId: string) {
   ensureDemoPurged();
   try {
-    const raw = localStorage.getItem(PAYMENTS_KEY);
+    const pairs: [string, string][] = [
+      [LEGACY_PAYMENTS_KEY, keyFor(LEGACY_PAYMENTS_KEY, ownerId)],
+      [LEGACY_PROJECTS_KEY, keyFor(LEGACY_PROJECTS_KEY, ownerId)],
+      [LEGACY_ACCOUNTS_KEY, keyFor(LEGACY_ACCOUNTS_KEY, ownerId)],
+      [LEGACY_PEOPLE_KEY, keyFor(LEGACY_PEOPLE_KEY, ownerId)],
+    ];
+    for (const [oldK, newK] of pairs) {
+      const existingNew = localStorage.getItem(newK);
+      const existingOld = localStorage.getItem(oldK);
+      if (!existingNew && existingOld) {
+        localStorage.setItem(newK, existingOld);
+      }
+    }
+  } catch {}
+}
+
+export function loadPayments(userId?: string): Payment[] {
+  ensureDemoPurged();
+  try {
+    const raw = localStorage.getItem(keyFor(LEGACY_PAYMENTS_KEY, userId));
     if (!raw) return INITIAL_PAYMENTS;
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : INITIAL_PAYMENTS;
@@ -103,16 +126,16 @@ export function loadPayments(): Payment[] {
   }
 }
 
-export function savePayments(payments: Payment[]) {
+export function savePayments(payments: Payment[], userId?: string) {
   try {
-    localStorage.setItem(PAYMENTS_KEY, JSON.stringify(payments));
+    localStorage.setItem(keyFor(LEGACY_PAYMENTS_KEY, userId), JSON.stringify(payments));
   } catch {}
 }
 
-export function loadProjects(): Project[] {
+export function loadProjects(userId?: string): Project[] {
   ensureDemoPurged();
   try {
-    const raw = localStorage.getItem(PROJECTS_KEY);
+    const raw = localStorage.getItem(keyFor(LEGACY_PROJECTS_KEY, userId));
     if (!raw) return INITIAL_PROJECTS;
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : INITIAL_PROJECTS;
@@ -121,15 +144,15 @@ export function loadProjects(): Project[] {
   }
 }
 
-export function saveProjects(projects: Project[]) {
+export function saveProjects(projects: Project[], userId?: string) {
   try {
-    localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+    localStorage.setItem(keyFor(LEGACY_PROJECTS_KEY, userId), JSON.stringify(projects));
   } catch {}
 }
 
-export function loadAccounts(): ConnectedAccounts {
+export function loadAccounts(userId?: string): ConnectedAccounts {
   try {
-    const raw = localStorage.getItem(ACCOUNTS_KEY);
+    const raw = localStorage.getItem(keyFor(LEGACY_ACCOUNTS_KEY, userId));
     if (!raw) return INITIAL_ACCOUNTS;
     return { ...INITIAL_ACCOUNTS, ...JSON.parse(raw) };
   } catch {
@@ -137,16 +160,16 @@ export function loadAccounts(): ConnectedAccounts {
   }
 }
 
-export function saveAccounts(accounts: ConnectedAccounts) {
+export function saveAccounts(accounts: ConnectedAccounts, userId?: string) {
   try {
-    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+    localStorage.setItem(keyFor(LEGACY_ACCOUNTS_KEY, userId), JSON.stringify(accounts));
   } catch {}
 }
 
-export function loadPeople(): SavedPerson[] {
+export function loadPeople(userId?: string): SavedPerson[] {
   ensureDemoPurged();
   try {
-    const raw = localStorage.getItem(PEOPLE_KEY);
+    const raw = localStorage.getItem(keyFor(LEGACY_PEOPLE_KEY, userId));
     if (!raw) return INITIAL_PEOPLE;
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : INITIAL_PEOPLE;
@@ -155,9 +178,9 @@ export function loadPeople(): SavedPerson[] {
   }
 }
 
-export function savePeople(people: SavedPerson[]) {
+export function savePeople(people: SavedPerson[], userId?: string) {
   try {
-    localStorage.setItem(PEOPLE_KEY, JSON.stringify(people));
+    localStorage.setItem(keyFor(LEGACY_PEOPLE_KEY, userId), JSON.stringify(people));
   } catch {}
 }
 

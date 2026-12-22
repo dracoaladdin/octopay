@@ -49,7 +49,7 @@ export function DistortionWaveCard({
           : { scale: 1, y: 0 }
       }
       transition={{ duration: 0.78, ease: [0.22, 1, 0.36, 1] }}
-      className={`relative rounded-[26px] p-[1.5px] overflow-hidden ${className}`}
+      className={`relative rounded-[26px] overflow-hidden ${className}`}
       style={{ boxShadow: 'var(--shadow-float)' }}
     >
       {/* Hidden SVG Optical Refraction Filter */}
@@ -74,21 +74,8 @@ export function DistortionWaveCard({
         </defs>
       </svg>
 
-      {/* Rotating Orbital Border Beam */}
-      {borderBeam && (
-        <div
-          className="pointer-events-none absolute -inset-[85%] aero-border-beam"
-          style={{
-            background:
-              variant === 'roblox'
-                ? 'conic-gradient(from 0deg, transparent 0deg, transparent 250deg, rgba(56,189,248,0.75) 295deg, rgba(139,92,246,0.98) 330deg, rgba(255,255,255,0.95) 348deg, transparent 360deg)'
-                : 'conic-gradient(from 0deg, transparent 0deg, transparent 250deg, rgba(56,189,248,0.75) 295deg, rgba(16,185,129,0.95) 330deg, rgba(255,255,255,0.95) 348deg, transparent 360deg)',
-          }}
-        />
-      )}
-
-      {/* Inner Liquid Glass Card Surface */}
-      <div className="glass-panel relative rounded-[24.5px] overflow-hidden">
+      {/* Inner Liquid Glass Card Surface (clean, no rotating glare bleed-through) */}
+      <div className="glass-panel relative rounded-[26px] overflow-hidden">
         <motion.div
           animate={
             sweeping

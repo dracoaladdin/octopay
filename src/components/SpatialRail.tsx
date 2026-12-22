@@ -13,17 +13,21 @@ import {
   Command,
   Download,
   Upload,
+  ShieldCheck,
+  LogOut,
 } from 'lucide-react';
 import { HeaderOctopusLogo } from './OctopusMascot';
 import { springs } from '../lib/motion';
 import { useSound } from '../lib/sounds';
 
-export type WorkspaceTab = 'overview' | 'projects' | 'send' | 'people';
+export type WorkspaceTab = 'overview' | 'projects' | 'send' | 'people' | 'admin';
 
 interface SpatialRailProps {
   tab: WorkspaceTab;
   onSelectTab: (tab: WorkspaceTab) => void;
   isDark: boolean;
+  isOwner: boolean;
+  username: string;
   onToggleTheme: (e: React.MouseEvent<HTMLButtonElement>) => void;
   muted: boolean;
   onToggleMute: () => void;
@@ -31,6 +35,7 @@ interface SpatialRailProps {
   onOpenCommand: () => void;
   onExport: () => void;
   onImport: () => void;
+  onLogout: () => void;
 }
 
 const NAV_ITEMS: { id: WorkspaceTab; label: string; Icon: React.ElementType }[] = [
@@ -51,6 +56,8 @@ export function SpatialRail({
   tab,
   onSelectTab,
   isDark,
+  isOwner,
+  username,
   onToggleTheme,
   muted,
   onToggleMute,
@@ -58,8 +65,12 @@ export function SpatialRail({
   onOpenCommand,
   onExport,
   onImport,
+  onLogout,
 }: SpatialRailProps) {
   const { play } = useSound();
+  const navList = isOwner
+    ? [...NAV_ITEMS, { id: 'admin' as WorkspaceTab, label: 'Owner Admin', Icon: ShieldCheck }]
+    : NAV_ITEMS;
   const railRef = useRef<HTMLElement | null>(null);
   const [tip, setTip] = useState<{ label: string; y: number; visible: boolean }>({
     label: '',
@@ -142,7 +153,7 @@ export function SpatialRail({
           aria-label="Primary navigation"
           className="glass-rail rounded-[24px] p-2 flex flex-col items-center gap-1.5"
         >
-          {NAV_ITEMS.map(({ id, label, Icon }) => {
+          {navList.map(({ id, label, Icon }) => {
             const active = tab === id;
             return (
               <button
@@ -246,6 +257,17 @@ export function SpatialRail({
           >
             <Upload className="w-3.5 h-3.5" />
           </button>
+
+          <button
+            type="button"
+            onPointerEnter={(e) => aimTip(`Sign Out (@${username})`, e.currentTarget)}
+            onClick={onLogout}
+            className="t-press t-press--icon w-10 h-10 rounded-[13px] flex items-center justify-center cursor-pointer hover:bg-white/15"
+            style={{ color: 'var(--danger)' }}
+            aria-label="Sign out"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
         </div>
       </aside>
 
@@ -263,7 +285,7 @@ export function SpatialRail({
             <HeaderOctopusLogo isDark={isDark} size={26} />
           </button>
 
-          {NAV_ITEMS.map(({ id, label, Icon }) => {
+          {navList.map(({ id, label, Icon }) => {
             const active = tab === id;
             return (
               <button
