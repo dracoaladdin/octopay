@@ -190,22 +190,18 @@ export function PaymentList({
 
       {/* Breathing Payment Cards (Zero visual crowding!) */}
       {filtered.length === 0 ? (
-        <div
-          className="rounded-[20px] p-12 text-center space-y-2.5"
-          style={{
-            background: 'var(--surface)',
-            border: '1px solid var(--border)',
-          }}
-        >
-          <p className="text-[14px] font-medium">No payments match your filter</p>
+        <div className="glass-panel rounded-[22px] p-12 text-center space-y-2.5">
+          <p className="text-[14.5px] font-semibold">
+            {payments.length === 0 ? 'No payments logged yet' : 'No payments match your filter'}
+          </p>
           <p className="text-[12.5px]" style={{ color: 'var(--fg-muted)' }}>
-            Log a Cash App or Roblox Gamepass payment to track totals and share splits.
+            Log your first Cash App or Roblox Gamepass payment to track totals and share splits.
           </p>
           <motion.button
             type="button"
             whileTap={{ scale: 0.97 }}
             onClick={onAddNew}
-            className="mt-2 inline-flex items-center gap-1.5 rounded-[10px] px-4 py-2 text-[12.5px] font-medium cursor-pointer"
+            className="metal-btn t-press mt-2 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-semibold cursor-pointer"
             style={{ background: 'var(--accent)', color: 'var(--accent-fg)' }}
           >
             <Plus className="w-3.5 h-3.5" />

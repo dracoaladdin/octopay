@@ -4,6 +4,18 @@ const PAYMENTS_KEY = 'octopay_payments_v1';
 const PROJECTS_KEY = 'octopay_projects_v1';
 const ACCOUNTS_KEY = 'octopay_accounts_v1';
 const PEOPLE_KEY = 'octopay_people_v1';
+const DEMO_PURGED_KEY = 'octopay_demo_purged_v1';
+
+const DEMO_PAYMENT_IDS = new Set(['pay-1', 'pay-2', 'pay-3', 'pay-4', 'pay-5']);
+const DEMO_PROJECT_IDS = new Set(['proj-1', 'proj-2']);
+const DEMO_PERSON_HANDLES = new Set([
+  '$kaibuilds',
+  '$mayadraws',
+  '$novaui',
+  '$leorigs',
+  '$alexvfx',
+  '$samdev',
+]);
 
 export const PERSON_PALETTE = [
   '#6366f1', // indigo
@@ -26,110 +38,9 @@ export function getPersonColor(name: string, savedPeople?: SavedPerson[]): strin
   return PERSON_PALETTE[Math.abs(hash) % PERSON_PALETTE.length];
 }
 
-export const INITIAL_PROJECTS: Project[] = [
-  {
-    id: 'proj-1',
-    name: 'Blade Arena',
-    description: 'Main Roblox combat game — maps, UI, VFX & animations',
-    color: '#6366f1',
-    createdAt: Date.now() - 86400000 * 30,
-  },
-  {
-    id: 'proj-2',
-    name: 'Skyline Lobby',
-    description: 'Hub world & branding artwork commissions',
-    color: '#10b981',
-    createdAt: Date.now() - 86400000 * 24,
-  },
-];
-
-export const INITIAL_PAYMENTS: Payment[] = [
-  {
-    id: 'pay-1',
-    title: 'Map Build & Lighting Commission',
-    projectId: 'proj-2',
-    method: 'cashapp',
-    currency: 'usd',
-    amount: 240,
-    date: '2026-12-18',
-    recipientHandle: '$kaiBuilds',
-    status: 'paid',
-    notes: 'Final milestone for lobby + lighting pass',
-    createdAt: Date.now() - 86400000 * 3,
-    shares: [
-      { id: 's-1', name: 'Kai', percentage: 60 },
-      { id: 's-2', name: 'Maya', percentage: 40 },
-    ],
-  },
-  {
-    id: 'pay-2',
-    title: 'Custom UI Pack Gamepass',
-    projectId: 'proj-1',
-    method: 'roblox',
-    currency: 'robux',
-    amount: 4500,
-    date: '2026-12-16',
-    recipientHandle: 'NovaUI_Dev',
-    gamepassUrl: 'https://www.roblox.com/game-pass/84920144/UI-Commission-Pass',
-    status: 'paid',
-    notes: 'Paid via Roblox Gamepass (30% marketplace fee covered)',
-    createdAt: Date.now() - 86400000 * 5,
-    shares: [
-      { id: 's-3', name: 'Nova', percentage: 70 },
-      { id: 's-4', name: 'Sam', percentage: 30 },
-    ],
-  },
-  {
-    id: 'pay-3',
-    title: 'Character Rigging + Animations',
-    projectId: 'proj-1',
-    method: 'cashapp',
-    currency: 'usd',
-    amount: 160,
-    date: '2026-12-11',
-    recipientHandle: '$leoRigs',
-    status: 'paid',
-    notes: 'Idle, walk, and emote animation set',
-    createdAt: Date.now() - 86400000 * 10,
-    shares: [
-      { id: 's-5', name: 'Leo', percentage: 50 },
-      { id: 's-6', name: 'Maya', percentage: 25 },
-      { id: 's-7', name: 'Alex', percentage: 25 },
-    ],
-  },
-  {
-    id: 'pay-4',
-    title: 'VFX Pack & Sword Trails',
-    projectId: 'proj-1',
-    method: 'roblox',
-    currency: 'robux',
-    amount: 2800,
-    date: '2026-12-06',
-    recipientHandle: 'AlexVFX',
-    gamepassUrl: 'https://www.roblox.com/game-pass/91204811/VFX-Commission',
-    status: 'paid',
-    notes: '6 combat VFX presets delivered',
-    createdAt: Date.now() - 86400000 * 15,
-    shares: [{ id: 's-8', name: 'Alex', percentage: 100 }],
-  },
-  {
-    id: 'pay-5',
-    title: 'Thumbnail & Icon Art',
-    projectId: 'proj-2',
-    method: 'cashapp',
-    currency: 'usd',
-    amount: 95,
-    date: '2026-11-28',
-    recipientHandle: '$mayaDraws',
-    status: 'paid',
-    notes: 'Game icon + 2 wide thumbnails',
-    createdAt: Date.now() - 86400000 * 23,
-    shares: [
-      { id: 's-9', name: 'Maya', percentage: 80 },
-      { id: 's-10', name: 'Kai', percentage: 20 },
-    ],
-  },
-];
+export const INITIAL_PROJECTS: Project[] = [];
+export const INITIAL_PAYMENTS: Payment[] = [];
+export const INITIAL_PEOPLE: SavedPerson[] = [];
 
 export const INITIAL_ACCOUNTS: ConnectedAccounts = {
   cashappTag: '',
@@ -138,16 +49,50 @@ export const INITIAL_ACCOUNTS: ConnectedAccounts = {
   robloxConnected: false,
 };
 
-export const INITIAL_PEOPLE: SavedPerson[] = [
-  { name: 'Kai', cashtag: '$kaiBuilds', robloxUser: 'KaiBuilds', color: '#6366f1' },
-  { name: 'Maya', cashtag: '$mayaDraws', robloxUser: 'MayaArtz', color: '#ec4899' },
-  { name: 'Nova', cashtag: '$novaUI', robloxUser: 'NovaUI_Dev', color: '#10b981' },
-  { name: 'Leo', cashtag: '$leoRigs', robloxUser: 'LeoRigs', color: '#f59e0b' },
-  { name: 'Alex', cashtag: '$alexVFX', robloxUser: 'AlexVFX', color: '#06b6d4' },
-  { name: 'Sam', cashtag: '$samDev', robloxUser: 'SamScripts', color: '#8b5cf6' },
-];
+/**
+ * One-time safe cleanup: strips previously seeded demo items from localStorage
+ * while preserving 100% of any real payments, projects, or people the user added.
+ */
+function ensureDemoPurged() {
+  try {
+    if (localStorage.getItem(DEMO_PURGED_KEY) === 'true') return;
+
+    const rawPay = localStorage.getItem(PAYMENTS_KEY);
+    if (rawPay) {
+      const parsed = JSON.parse(rawPay);
+      if (Array.isArray(parsed)) {
+        const cleaned = parsed.filter((p: Payment) => !DEMO_PAYMENT_IDS.has(p.id));
+        localStorage.setItem(PAYMENTS_KEY, JSON.stringify(cleaned));
+      }
+    }
+
+    const rawProj = localStorage.getItem(PROJECTS_KEY);
+    if (rawProj) {
+      const parsed = JSON.parse(rawProj);
+      if (Array.isArray(parsed)) {
+        const cleaned = parsed.filter((pr: Project) => !DEMO_PROJECT_IDS.has(pr.id));
+        localStorage.setItem(PROJECTS_KEY, JSON.stringify(cleaned));
+      }
+    }
+
+    const rawPeople = localStorage.getItem(PEOPLE_KEY);
+    if (rawPeople) {
+      const parsed = JSON.parse(rawPeople);
+      if (Array.isArray(parsed)) {
+        const cleaned = parsed.filter(
+          (person: SavedPerson) =>
+            !(person.cashtag && DEMO_PERSON_HANDLES.has(person.cashtag.toLowerCase()))
+        );
+        localStorage.setItem(PEOPLE_KEY, JSON.stringify(cleaned));
+      }
+    }
+
+    localStorage.setItem(DEMO_PURGED_KEY, 'true');
+  } catch {}
+}
 
 export function loadPayments(): Payment[] {
+  ensureDemoPurged();
   try {
     const raw = localStorage.getItem(PAYMENTS_KEY);
     if (!raw) return INITIAL_PAYMENTS;
@@ -165,6 +110,7 @@ export function savePayments(payments: Payment[]) {
 }
 
 export function loadProjects(): Project[] {
+  ensureDemoPurged();
   try {
     const raw = localStorage.getItem(PROJECTS_KEY);
     if (!raw) return INITIAL_PROJECTS;
@@ -198,6 +144,7 @@ export function saveAccounts(accounts: ConnectedAccounts) {
 }
 
 export function loadPeople(): SavedPerson[] {
+  ensureDemoPurged();
   try {
     const raw = localStorage.getItem(PEOPLE_KEY);
     if (!raw) return INITIAL_PEOPLE;

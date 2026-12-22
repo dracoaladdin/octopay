@@ -176,6 +176,14 @@ export function PeopleDirectory({
       </form>
 
       {/* People Cards Grid */}
+      {directory.length === 0 ? (
+        <div className="glass-panel rounded-[22px] p-12 text-center space-y-2">
+          <p className="text-[14.5px] font-semibold">No people saved yet</p>
+          <p className="text-[12.5px]" style={{ color: 'var(--fg-muted)' }}>
+            Add someone above with their $cashtag or Roblox username, or assign shares on a payment to see them appear here automatically.
+          </p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {directory.map(({ profile, usdTotal, robuxTotal, paymentsCount, pctSum }) => {
           const avgPct = paymentsCount > 0 ? Math.round(pctSum / paymentsCount) : 0;
@@ -286,6 +294,7 @@ export function PeopleDirectory({
           );
         })}
       </div>
+      )}
     </div>
   );
 }
