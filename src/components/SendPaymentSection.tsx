@@ -20,6 +20,8 @@ import {
 } from '../lib/storage';
 import { ShareEditor } from './ShareEditor';
 import { DistortionWaveCard } from './DistortionWaveCard';
+import { VoiceAuroraBar } from './VoiceAuroraBar';
+import { parsePaymentSpeech } from '../lib/voiceParser';
 import { springs } from '../lib/motion';
 import { useSound } from '../lib/sounds';
 
@@ -284,6 +286,49 @@ export function SendPaymentSection({
           })}
         </div>
       </div>
+
+      {/* Live Voice Auto-Fill Bar (works for both Cash App & Roblox Gamepass) */}
+      <VoiceAuroraBar
+        buttonLabel="Voice Auto-Fill Transfer"
+        hint='Try: "Send $150 on Cash App to $maya for Icon Art, 60% Maya 40% Kai" or "Pay 4500 robux gamepass to Nova for UI Pack"'
+        onTranscript={(text) => {
+          const parsed = parsePaymentSpeech(text);
+          const targetRail =
+            parsed.method === 'roblox'
+              ? 'roblox'
+              : parsed.method === 'cashapp'
+                ? 'cashapp'
+                : rail;
+
+          if (targetRail !== rail) {
+            setRail(targetRail);
+          }
+
+          if (targetRail === 'roblox') {
+            if (parsed.amount !== undefined) {
+              setGpReceipt(null);
+              setGpRobux(String(Math.round(parsed.amount)));
+            }
+            if (parsed.recipientHandle) {
+              setGpReceipt(null);
+              setGpCreator(parsed.recipientHandle.replace(/^[@$]/, ''));
+            }
+            if (parsed.title) setGpTitle(parsed.title);
+            if (parsed.shares && parsed.shares.length > 0) setGpShares(parsed.shares);
+          } else {
+            if (parsed.amount !== undefined) {
+              setCashReceipt(null);
+              setCashAmount(String(parsed.amount));
+            }
+            if (parsed.recipientHandle) {
+              setCashReceipt(null);
+              setCashRecipient(parsed.recipientHandle);
+            }
+            if (parsed.title) setCashTitle(parsed.title);
+            if (parsed.shares && parsed.shares.length > 0) setCashShares(parsed.shares);
+          }
+        }}
+      />
 
       {rail === 'cashapp' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

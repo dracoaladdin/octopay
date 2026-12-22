@@ -19,6 +19,8 @@ import {
 } from '../lib/auth';
 import { migrateLegacyDataToOwner } from '../lib/storage';
 import { HeaderOctopusLogo, OctopusMascot } from './OctopusMascot';
+import { VoiceAuroraBar } from './VoiceAuroraBar';
+import { parseAuthSpeech } from '../lib/voiceParser';
 import { springs } from '../lib/motion';
 import { useSound } from '../lib/sounds';
 
@@ -218,6 +220,20 @@ export function AuthGate({
             </div>
           ) : (
             <>
+              <VoiceAuroraBar
+                buttonLabel="Speak to auto-fill account"
+                hint='Try: "My name is Alex, username dracoaladdin, email alex at gmail dot com"'
+                onTranscript={(text) => {
+                  const parsed = parseAuthSpeech(text);
+                  if (parsed.displayName) setDisplayName(parsed.displayName);
+                  if (parsed.username) setUsername(parsed.username);
+                  if (parsed.email) setEmail(parsed.email);
+                  if (parsed.displayName || parsed.username || parsed.email) {
+                    setError(null);
+                  }
+                }}
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label className="text-[12px] font-medium" style={{ color: 'var(--fg-secondary)' }}>

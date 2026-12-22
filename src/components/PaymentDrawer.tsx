@@ -5,6 +5,8 @@ import { RobuxIcon } from './Icons';
 import { CurrencyType, Payment, PaymentMethod, Project, SavedPerson, ShareEntry } from '../types';
 import { ShareEditor } from './ShareEditor';
 import { HoldBilliardsButton } from './TransitionsPrimitives';
+import { VoiceAuroraBar } from './VoiceAuroraBar';
+import { parsePaymentSpeech } from '../lib/voiceParser';
 import { useSound } from '../lib/sounds';
 
 interface PaymentDrawerProps {
@@ -174,6 +176,20 @@ function DrawerContent({
 
         {/* Form Body */}
         <form id="payment-form" noValidate onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
+          <VoiceAuroraBar
+            buttonLabel="Voice Auto-Fill Payment"
+            hint='Try: "Paid $240 on Cash App to $kai for Map Build, 60% Kai 40% Maya"'
+            onTranscript={(text) => {
+              const parsed = parsePaymentSpeech(text);
+              if (parsed.method) setMethod(parsed.method);
+              if (parsed.currency) setCurrency(parsed.currency);
+              if (parsed.amount !== undefined) setAmount(String(parsed.amount));
+              if (parsed.recipientHandle) setRecipientHandle(parsed.recipientHandle);
+              if (parsed.title) setTitle(parsed.title);
+              if (parsed.shares && parsed.shares.length > 0) setShares(parsed.shares);
+            }}
+          />
+
           {/* Payment method selector */}
           <div className="space-y-1.5">
             <label className="text-[12px] font-medium" style={{ color: 'var(--fg-secondary)' }}>
