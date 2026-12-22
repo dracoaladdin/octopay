@@ -10,13 +10,18 @@ import {
   ArrowRight,
   Sun,
   Moon,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Check,
 } from 'lucide-react';
 import {
   UserAccount,
+  getRememberedIdentifier,
   loadUsers,
   loginAccount,
   registerAccount,
 } from '../lib/auth';
+import { WorkspaceMode } from '../types';
 import { migrateLegacyDataToOwner } from '../lib/storage';
 import { HeaderOctopusLogo, OctopusMascot } from './OctopusMascot';
 import { VoiceAuroraBar } from './VoiceAuroraBar';
@@ -27,7 +32,7 @@ import { useSound } from '../lib/sounds';
 interface AuthGateProps {
   isDark: boolean;
   onToggleTheme: (e: React.MouseEvent<HTMLButtonElement>) => void;
-  onAuthenticated: (user: UserAccount, isNewOwner: boolean) => void;
+  onAuthenticated: (user: UserAccount, isNewOwner: boolean, mode: WorkspaceMode) => void;
 }
 
 export function AuthGate({
@@ -39,12 +44,14 @@ export function AuthGate({
   const hasExistingUsers = loadUsers().length > 0;
   const [mode, setMode] = useState<'login' | 'signup'>(hasExistingUsers ? 'login' : 'signup');
 
-  const [identifier, setIdentifier] = useState('');
+  const [identifier, setIdentifier] = useState(() => getRememberedIdentifier());
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('incoming');
+  const [rememberMe, setRememberMe] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
@@ -66,7 +73,14 @@ export function AuthGate({
 
     try {
       if (mode === 'signup') {
-        const res = await registerAccount({ username, displayName, email, password });
+        const res = await registerAccount({
+          username,
+          displayName,
+          email,
+          password,
+          mode: workspaceMode,
+          remember: rememberMe,
+        });
         if (!res.ok) {
           triggerShake(res.error);
           setBusy(false);
@@ -77,16 +91,19 @@ export function AuthGate({
           migrateLegacyDataToOwner(res.user.id);
         }
         play('coin');
-        onAuthenticated(res.user, isNewOwner);
+        onAuthenticated(res.user, isNewOwner, workspaceMode);
       } else {
-        const res = await loginAccount(identifier, password);
+        const res = await loginAccount(identifier, password, {
+          remember: rememberMe,
+          mode: workspaceMode,
+        });
         if (!res.ok) {
           triggerShake(res.error);
           setBusy(false);
           return;
         }
         play('success');
-        onAuthenticated(res.user, false);
+        onAuthenticated(res.user, false, workspaceMode);
       }
     } finally {
       setBusy(false);
@@ -191,6 +208,76 @@ export function AuthGate({
             })}
           </div>
         )}
+
+        {/* Workspace Mode Picker: Getting Paid vs Sending Out */}
+        <div className="space-y-1.5">
+          <div className="text-[11.5px] font-semibold" style={{ color: 'var(--fg-secondary)' }}>
+            What are you tracking today?
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            {(
+              [
+                {
+                  id: 'incoming' as const,
+                  title: 'Getting Paid',
+                  desc: 'Log income & monthly earnings',
+                  Icon: ArrowDownLeft,
+                  accent: 'var(--cashapp)',
+                  accentBg: 'var(--cashapp-bg)',
+                },
+                {
+                  id: 'outgoing' as const,
+                  title: 'Sending Out',
+                  desc: 'Pay others & split shares',
+                  Icon: ArrowUpRight,
+                  accent: 'var(--accent)',
+                  accentBg: 'var(--other-bg)',
+                },
+              ] as const
+            ).map(({ id, title, desc, Icon, accent, accentBg }) => {
+              const active = workspaceMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    play('select');
+                    setWorkspaceMode(id);
+                  }}
+                  className="glass-inset t-press relative rounded-[16px] p-3 text-left cursor-pointer transition-all"
+                  style={{
+                    border: active ? `1.5px solid ${accent}` : '1px solid var(--border)',
+                    background: active ? accentBg : undefined,
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-1.5 mb-1">
+                    <span
+                      className="w-7 h-7 rounded-[9px] flex items-center justify-center shrink-0"
+                      style={{
+                        background: active ? accent : 'var(--surface-subtle)',
+                        color: active ? '#ffffff' : accent,
+                      }}
+                    >
+                      <Icon className="w-4 h-4 stroke-[2.4]" />
+                    </span>
+                    {active && (
+                      <span
+                        className="w-4.5 h-4.5 rounded-full flex items-center justify-center"
+                        style={{ background: accent, color: '#ffffff' }}
+                      >
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[12.5px] font-bold leading-tight">{title}</div>
+                  <div className="text-[10.5px] leading-snug mt-0.5" style={{ color: 'var(--fg-muted)' }}>
+                    {desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Form */}
         <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
@@ -332,6 +419,37 @@ export function AuthGate({
               </button>
             </div>
           </div>
+
+          {/* Save Info (Remember Me) — off by default so exiting requires re-sign in */}
+          <button
+            type="button"
+            onClick={() => {
+              play('tap');
+              setRememberMe((v) => !v);
+            }}
+            className="glass-inset t-press w-full rounded-[12px] px-3 py-2 flex items-center justify-between gap-2.5 cursor-pointer text-left"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className="w-4.5 h-4.5 rounded-[6px] flex items-center justify-center shrink-0 transition-colors"
+                style={{
+                  background: rememberMe ? 'var(--accent)' : 'transparent',
+                  border: rememberMe ? '1.5px solid var(--accent)' : '1.5px solid var(--border-strong)',
+                  color: '#ffffff',
+                }}
+              >
+                {rememberMe && <Check className="w-3 h-3 stroke-[3]" />}
+              </span>
+              <div className="min-w-0">
+                <div className="text-[12px] font-semibold leading-tight">Save info</div>
+                <div className="text-[10.5px] truncate" style={{ color: 'var(--fg-muted)' }}>
+                  {rememberMe
+                    ? 'Stay signed in when you leave & return'
+                    : 'Off — you will re-sign in every time you exit'}
+                </div>
+              </div>
+            </div>
+          </button>
 
           <AnimatePresence>
             {error && (

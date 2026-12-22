@@ -6,6 +6,7 @@ import {
   Payment,
   Project,
   SavedPerson,
+  WorkspaceMode,
 } from './types';
 import {
   formatRobux,
@@ -22,7 +23,9 @@ import {
 import {
   UserAccount,
   getCurrentUser,
+  getSessionMode,
   logoutAccount,
+  setSessionMode,
 } from './lib/auth';
 import { SoundProvider, useSound } from './lib/sounds';
 import { SpatialRail, WorkspaceTab } from './components/SpatialRail';
@@ -31,6 +34,7 @@ import { AnalyticsSection } from './components/AnalyticsSection';
 import { PaymentList } from './components/PaymentList';
 import { PaymentDrawer } from './components/PaymentDrawer';
 import { SendPaymentSection } from './components/SendPaymentSection';
+import { ReceiveIncomeSection } from './components/ReceiveIncomeSection';
 import { PeopleDirectory } from './components/PeopleDirectory';
 import { ProjectsSection } from './components/ProjectsSection';
 import { OwnerAdminSection } from './components/OwnerAdminSection';
@@ -41,11 +45,13 @@ import { SkyBackdrop } from './components/SkyBackdrop';
 
 function OctoPayWorkspace({
   currentUser,
+  initialMode,
   isDark,
   onToggleTheme,
   onLogout,
 }: {
   currentUser: UserAccount;
+  initialMode: WorkspaceMode;
   isDark: boolean;
   onToggleTheme: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onLogout: () => void;
@@ -54,6 +60,7 @@ function OctoPayWorkspace({
   const uid = currentUser.id;
   const isOwner = currentUser.role === 'owner';
 
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>(initialMode);
   const [tab, setTab] = useState<WorkspaceTab>('overview');
   const [sendRail, setSendRail] = useState<'cashapp' | 'roblox'>('cashapp');
   const [payments, setPayments] = useState<Payment[]>(() => loadPayments(uid));
@@ -112,20 +119,48 @@ function OctoPayWorkspace({
     moodTimerRef.current = window.setTimeout(() => setMascotMood('idle'), 3200);
   };
 
+  const modePayments = useMemo(
+    () => payments.filter((p) => (p.direction || 'outgoing') === workspaceMode),
+    [payments, workspaceMode]
+  );
+
+  const handleChangeMode = (next: WorkspaceMode) => {
+    setWorkspaceMode(next);
+    setSessionMode(next, true);
+    setSelectedPerson(null);
+    triggerMascot(
+      'happy',
+      next === 'incoming'
+        ? 'Switched to Getting Paid · Earnings Mode!'
+        : 'Switched to Sending Out · Commissions Mode!'
+    );
+    pushIsland(
+      next === 'incoming' ? 'Getting Paid Mode' : 'Sending Out Mode',
+      next === 'incoming' ? 'Tracking income & monthly earnings' : 'Tracking payouts & share splits',
+      'info'
+    );
+  };
+
   const totals = useMemo(() => {
     let usd = 0;
     let usdCount = 0;
+    let monthUsd = 0;
     let robux = 0;
     let robuxCount = 0;
+    let monthRobux = 0;
     const peopleSet = new Set<string>();
+    const currentMonth = new Date().toISOString().slice(0, 7);
 
-    for (const p of payments) {
+    for (const p of modePayments) {
+      const isThisMonth = p.date.slice(0, 7) === currentMonth;
       if (p.currency === 'robux') {
         robux += p.amount;
         robuxCount += 1;
+        if (isThisMonth) monthRobux += p.amount;
       } else {
         usd += p.amount;
         usdCount += 1;
+        if (isThisMonth) monthUsd += p.amount;
       }
       for (const s of p.shares) {
         if (s.name.trim()) peopleSet.add(s.name.trim().toLowerCase());
@@ -135,12 +170,14 @@ function OctoPayWorkspace({
     return {
       usd,
       usdCount,
+      monthUsd,
       robux,
       robuxCount,
+      monthRobux,
       peopleCount: peopleSet.size,
-      totalCount: payments.length,
+      totalCount: modePayments.length,
     };
-  }, [payments]);
+  }, [modePayments]);
 
   const handleSavePayment = (payment: Payment) => {
     const isEdit = payments.some((p) => p.id === payment.id);
@@ -250,10 +287,16 @@ function OctoPayWorkspace({
 
       <SpatialRail
         tab={tab}
+        workspaceMode={workspaceMode}
         onSelectTab={(next) => {
           setTab(next);
           if (next === 'send') {
-            triggerMascot('thinking', 'Pick Cash App or Roblox Gamepass to send.');
+            triggerMascot(
+              'thinking',
+              workspaceMode === 'incoming'
+                ? 'Log a payout you received & track your month!'
+                : 'Pick Cash App or Roblox Gamepass to send.'
+            );
           }
         }}
         isDark={isDark}
@@ -297,10 +340,14 @@ function OctoPayWorkspace({
               className="space-y-9"
             >
               <HeroStage
+                workspaceMode={workspaceMode}
+                onChangeMode={handleChangeMode}
                 totalUsd={totals.usd}
                 usdCount={totals.usdCount}
+                monthUsd={totals.monthUsd}
                 totalRobux={totals.robux}
                 robuxCount={totals.robuxCount}
+                monthRobux={totals.monthRobux}
                 totalLogs={totals.totalCount}
                 projectCount={projects.length}
                 peopleCount={totals.peopleCount}
@@ -326,14 +373,14 @@ function OctoPayWorkspace({
               />
 
               <AnalyticsSection
-                payments={payments}
+                payments={modePayments}
                 savedPeople={savedPeople}
                 selectedPerson={selectedPerson}
                 onSelectPerson={setSelectedPerson}
               />
 
               <PaymentList
-                payments={payments}
+                payments={modePayments}
                 projects={projects}
                 savedPeople={savedPeople}
                 selectedPerson={selectedPerson}
@@ -359,7 +406,7 @@ function OctoPayWorkspace({
             >
               <ProjectsSection
                 projects={projects}
-                payments={payments}
+                payments={modePayments}
                 savedPeople={savedPeople}
                 activeProjectId={activeProjectId}
                 onSelectProject={setActiveProjectId}
@@ -384,23 +431,36 @@ function OctoPayWorkspace({
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               className="pt-14"
             >
-              <SendPaymentSection
-                accounts={accounts}
-                onUpdateAccounts={(next) => {
-                  setAccounts(next);
-                  pushIsland(
-                    'Account linked',
-                    next.cashappTag || `@${next.robloxUsername}`,
-                    'success'
-                  );
-                }}
-                projects={projects}
-                savedPeople={savedPeople}
-                initialRail={sendRail}
-                prefillRecipient={prefillRecipient}
-                onLogPayment={handleSavePayment}
-                onMascotReact={(mood, msg) => triggerMascot(mood, msg, mood === 'excited')}
-              />
+              {workspaceMode === 'incoming' ? (
+                <ReceiveIncomeSection
+                  payments={modePayments}
+                  accounts={accounts}
+                  projects={projects}
+                  savedPeople={savedPeople}
+                  currentUserName={currentUser.displayName}
+                  initialRail={sendRail}
+                  onLogIncome={handleSavePayment}
+                  onMascotReact={(mood, msg) => triggerMascot(mood, msg, mood === 'excited')}
+                />
+              ) : (
+                <SendPaymentSection
+                  accounts={accounts}
+                  onUpdateAccounts={(next) => {
+                    setAccounts(next);
+                    pushIsland(
+                      'Account linked',
+                      next.cashappTag || `@${next.robloxUsername}`,
+                      'success'
+                    );
+                  }}
+                  projects={projects}
+                  savedPeople={savedPeople}
+                  initialRail={sendRail}
+                  prefillRecipient={prefillRecipient}
+                  onLogPayment={handleSavePayment}
+                  onMascotReact={(mood, msg) => triggerMascot(mood, msg, mood === 'excited')}
+                />
+              )}
             </motion.div>
           )}
 
@@ -423,7 +483,7 @@ function OctoPayWorkspace({
               </div>
 
               <PeopleDirectory
-                payments={payments}
+                payments={modePayments}
                 savedPeople={savedPeople}
                 onSavePeople={(next) => {
                   setSavedPeople(next);
@@ -456,6 +516,7 @@ function OctoPayWorkspace({
 
       <PaymentDrawer
         open={drawerOpen}
+        workspaceMode={workspaceMode}
         editingPayment={editingPayment}
         defaultProjectId={drawerProjectId}
         projects={projects}
@@ -469,7 +530,7 @@ function OctoPayWorkspace({
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
         projects={projects}
-        payments={payments}
+        payments={modePayments}
         savedPeople={savedPeople}
         onLogPayment={() => openLogDrawer(undefined)}
         onGoSend={() => setTab('send')}
@@ -493,6 +554,9 @@ function OctoPayWorkspace({
 function OctoPayRoot() {
   const { play } = useSound();
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => getCurrentUser());
+  const [activeMode, setActiveMode] = useState<WorkspaceMode>(() =>
+    getSessionMode(getCurrentUser()?.defaultMode || 'outgoing')
+  );
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('octopay_theme');
@@ -554,8 +618,9 @@ function OctoPayRoot() {
 
       {currentUser ? (
         <OctoPayWorkspace
-          key={currentUser.id}
+          key={`${currentUser.id}-${activeMode}`}
           currentUser={currentUser}
+          initialMode={activeMode}
           isDark={isDark}
           onToggleTheme={handleToggleTheme}
           onLogout={() => {
@@ -567,7 +632,10 @@ function OctoPayRoot() {
         <AuthGate
           isDark={isDark}
           onToggleTheme={handleToggleTheme}
-          onAuthenticated={(user) => setCurrentUser(user)}
+          onAuthenticated={(user, _isNewOwner, mode) => {
+            setActiveMode(mode);
+            setCurrentUser(user);
+          }}
         />
       )}
     </div>

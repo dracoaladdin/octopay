@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   FolderKanban,
   Send,
+  TrendingUp,
   Users,
   Plus,
   Sun,
@@ -20,10 +21,13 @@ import { HeaderOctopusLogo } from './OctopusMascot';
 import { springs } from '../lib/motion';
 import { useSound } from '../lib/sounds';
 
+import { WorkspaceMode } from '../types';
+
 export type WorkspaceTab = 'overview' | 'projects' | 'send' | 'people' | 'admin';
 
 interface SpatialRailProps {
   tab: WorkspaceTab;
+  workspaceMode: WorkspaceMode;
   onSelectTab: (tab: WorkspaceTab) => void;
   isDark: boolean;
   isOwner: boolean;
@@ -38,13 +42,6 @@ interface SpatialRailProps {
   onLogout: () => void;
 }
 
-const NAV_ITEMS: { id: WorkspaceTab; label: string; Icon: React.ElementType }[] = [
-  { id: 'overview', label: 'Ledger', Icon: LayoutDashboard },
-  { id: 'projects', label: 'Projects', Icon: FolderKanban },
-  { id: 'send', label: 'Send Pay', Icon: Send },
-  { id: 'people', label: 'People', Icon: Users },
-];
-
 /**
  * Apple visionOS × PlayStation XMB Floating Spatial Glass Rail:
  * - Features Jakub Antalik's single shared travelling tooltip (17-tooltip):
@@ -54,6 +51,7 @@ const NAV_ITEMS: { id: WorkspaceTab; label: string; Icon: React.ElementType }[] 
  */
 export function SpatialRail({
   tab,
+  workspaceMode,
   onSelectTab,
   isDark,
   isOwner,
@@ -68,9 +66,19 @@ export function SpatialRail({
   onLogout,
 }: SpatialRailProps) {
   const { play } = useSound();
+  const baseNav: { id: WorkspaceTab; label: string; Icon: React.ElementType }[] = [
+    { id: 'overview', label: workspaceMode === 'incoming' ? 'Earnings' : 'Ledger', Icon: LayoutDashboard },
+    { id: 'projects', label: 'Projects', Icon: FolderKanban },
+    {
+      id: 'send',
+      label: workspaceMode === 'incoming' ? 'Get Paid' : 'Send Pay',
+      Icon: workspaceMode === 'incoming' ? TrendingUp : Send,
+    },
+    { id: 'people', label: workspaceMode === 'incoming' ? 'Clients & Shares' : 'People', Icon: Users },
+  ];
   const navList = isOwner
-    ? [...NAV_ITEMS, { id: 'admin' as WorkspaceTab, label: 'Owner Admin', Icon: ShieldCheck }]
-    : NAV_ITEMS;
+    ? [...baseNav, { id: 'admin' as WorkspaceTab, label: 'Owner Admin', Icon: ShieldCheck }]
+    : baseNav;
   const railRef = useRef<HTMLElement | null>(null);
   const [tip, setTip] = useState<{ label: string; y: number; visible: boolean }>({
     label: '',

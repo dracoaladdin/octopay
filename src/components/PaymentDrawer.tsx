@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence, useIsPresent } from 'motion/react';
 import { X, DollarSign, CreditCard, ExternalLink, Check, Loader2 } from 'lucide-react';
 import { RobuxIcon } from './Icons';
-import { CurrencyType, Payment, PaymentMethod, Project, SavedPerson, ShareEntry } from '../types';
+import { CurrencyType, Payment, PaymentMethod, Project, SavedPerson, ShareEntry, WorkspaceMode } from '../types';
 import { ShareEditor } from './ShareEditor';
 import { HoldBilliardsButton } from './TransitionsPrimitives';
 import { VoiceAuroraBar } from './VoiceAuroraBar';
@@ -11,6 +11,7 @@ import { useSound } from '../lib/sounds';
 
 interface PaymentDrawerProps {
   open: boolean;
+  workspaceMode: WorkspaceMode;
   editingPayment: Payment | null;
   defaultProjectId?: string;
   projects: Project[];
@@ -21,6 +22,7 @@ interface PaymentDrawerProps {
 }
 
 function DrawerContent({
+  workspaceMode,
   editingPayment,
   defaultProjectId,
   projects,
@@ -31,6 +33,7 @@ function DrawerContent({
 }: Omit<PaymentDrawerProps, 'open'>) {
   const isPresent = useIsPresent();
   const { play } = useSound();
+  const isIncoming = (editingPayment?.direction || workspaceMode) === 'incoming';
 
   const [title, setTitle] = useState(editingPayment?.title || '');
   const [projectId, setProjectId] = useState<string>(
@@ -104,6 +107,7 @@ function DrawerContent({
       projectId: projectId || undefined,
       method,
       currency,
+      direction: editingPayment?.direction || workspaceMode,
       amount: numAmount,
       date,
       recipientHandle: recipientHandle.trim() || undefined,
@@ -154,7 +158,13 @@ function DrawerContent({
         >
           <div>
             <h3 className="text-[15px] font-semibold">
-              {editingPayment ? 'Edit Payment & Shares' : 'Log New Payment'}
+              {editingPayment
+                ? isIncoming
+                  ? 'Edit Income & Shares'
+                  : 'Edit Payment & Shares'
+                : isIncoming
+                  ? 'Log Income Received'
+                  : 'Log New Payment'}
             </h3>
             <p className="text-[12px]" style={{ color: 'var(--fg-muted)' }}>
               Saved automatically to your local ledger
@@ -280,7 +290,13 @@ function DrawerContent({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="text-[12px] font-medium" style={{ color: 'var(--fg-secondary)' }}>
-                {currency === 'robux' ? 'Robux Spent (R$)' : 'Amount Spent (USD $)'}
+                {currency === 'robux'
+                  ? isIncoming
+                    ? 'Robux Earned (R$)'
+                    : 'Robux Spent (R$)'
+                  : isIncoming
+                    ? 'Amount Earned (USD $)'
+                    : 'Amount Spent (USD $)'}
               </label>
               <div className="relative">
                 <span
@@ -332,11 +348,17 @@ function DrawerContent({
           <div className="grid grid-cols-1 gap-3">
             <div className="space-y-1.5">
               <label className="text-[12px] font-medium" style={{ color: 'var(--fg-secondary)' }}>
-                {method === 'cashapp'
-                  ? 'Recipient $cashtag (optional)'
-                  : method === 'roblox'
-                    ? 'Roblox Creator Username (optional)'
-                    : 'Recipient (optional)'}
+                {isIncoming
+                  ? method === 'cashapp'
+                    ? 'Client $cashtag (optional)'
+                    : method === 'roblox'
+                      ? 'Buyer Roblox Username (optional)'
+                      : 'Client / Payer (optional)'
+                  : method === 'cashapp'
+                    ? 'Recipient $cashtag (optional)'
+                    : method === 'roblox'
+                      ? 'Roblox Creator Username (optional)'
+                      : 'Recipient (optional)'}
               </label>
               <input
                 type="text"

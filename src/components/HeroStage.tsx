@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Plus, DollarSign, Sparkles } from 'lucide-react';
-import { ConnectedAccounts, CurrencyType, MascotMood } from '../types';
+import { Plus, DollarSign, Sparkles, ArrowDownLeft, ArrowUpRight, Calendar } from 'lucide-react';
+import { ConnectedAccounts, CurrencyType, MascotMood, WorkspaceMode } from '../types';
 import { formatRobux, formatUSD } from '../lib/storage';
 import { OctopusMascot } from './OctopusMascot';
 import { OdometerNumber } from './OdometerNumber';
@@ -11,10 +11,14 @@ import { springs } from '../lib/motion';
 import { useSound } from '../lib/sounds';
 
 interface HeroStageProps {
+  workspaceMode: WorkspaceMode;
+  onChangeMode: (mode: WorkspaceMode) => void;
   totalUsd: number;
   usdCount: number;
+  monthUsd: number;
   totalRobux: number;
   robuxCount: number;
+  monthRobux: number;
   totalLogs: number;
   projectCount: number;
   peopleCount: number;
@@ -36,10 +40,14 @@ interface HeroStageProps {
  * tactile Liquid Glass action pills.
  */
 export function HeroStage({
+  workspaceMode,
+  onChangeMode,
   totalUsd,
   usdCount,
+  monthUsd,
   totalRobux,
   robuxCount,
+  monthRobux,
   totalLogs,
   projectCount,
   peopleCount,
@@ -57,6 +65,7 @@ export function HeroStage({
   const [heroCurrency, setHeroCurrency] = useState<CurrencyType>('usd');
 
   const isRobux = heroCurrency === 'robux';
+  const isIncoming = workspaceMode === 'incoming';
 
   return (
     <section className="relative pt-14 pb-2">
@@ -75,8 +84,46 @@ export function HeroStage({
           </div>
 
           <div className="space-y-3">
-            {/* Currency Switcher + Companion Whisper */}
+            {/* Mode Switcher + Currency Switcher + Companion Whisper */}
             <div className="flex flex-wrap items-center gap-2.5">
+              <div className="glass-rail inline-flex items-center rounded-full p-1">
+                {(
+                  [
+                    { id: 'incoming' as const, label: 'Getting Paid', Icon: ArrowDownLeft },
+                    { id: 'outgoing' as const, label: 'Sending Out', Icon: ArrowUpRight },
+                  ] as const
+                ).map(({ id, label, Icon }) => {
+                  const active = workspaceMode === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        play('select');
+                        onChangeMode(id);
+                      }}
+                      className="relative px-3 py-1 rounded-full text-[11.5px] font-semibold cursor-pointer transition-colors"
+                      style={{ color: active ? 'var(--fg)' : 'var(--fg-muted)' }}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="hero-mode-pill"
+                          transition={springs.morph}
+                          className="liquid-pill absolute inset-0 rounded-full"
+                        />
+                      )}
+                      <span className="relative z-10 inline-flex items-center gap-1">
+                        <Icon
+                          className="w-3 h-3"
+                          style={{ color: id === 'incoming' ? 'var(--cashapp)' : 'var(--accent)' }}
+                        />
+                        {label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="glass-rail inline-flex items-center rounded-full p-1">
                 {(['usd', 'robux'] as const).map((curr) => {
                   const active = heroCurrency === curr;
@@ -102,12 +149,12 @@ export function HeroStage({
                         {curr === 'usd' ? (
                           <>
                             <DollarSign className="w-3 h-3 text-emerald-500" />
-                            USD Spent
+                            {isIncoming ? 'USD Made' : 'USD Spent'}
                           </>
                         ) : (
                           <>
                             <RobuxIcon className="w-3 h-3 text-indigo-500" />
-                            Robux Spent
+                            {isIncoming ? 'Robux Made' : 'Robux Spent'}
                           </>
                         )}
                       </span>
@@ -174,7 +221,17 @@ export function HeroStage({
 
             {/* Subtle Stats Meta Line */}
             <div className="flex flex-wrap items-center gap-2 text-[12px] text-white/90 sky-text font-medium">
-              <span className="tabular-nums">{totalLogs} logged payments</span>
+              <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 bg-white/18 border border-white/30 text-white text-[11.5px] font-semibold">
+                <Calendar className="w-3 h-3" />
+                This month:{' '}
+                <span className="tabular-nums">
+                  {isRobux ? formatRobux(monthRobux) : formatUSD(monthUsd)}
+                </span>
+              </span>
+              <span className="opacity-50">·</span>
+              <span className="tabular-nums">
+                {totalLogs} {isIncoming ? 'payouts logged' : 'logged payments'}
+              </span>
               <span className="opacity-50">·</span>
               <span className="tabular-nums">{projectCount} projects</span>
               <span className="opacity-50">·</span>
@@ -214,7 +271,7 @@ export function HeroStage({
             style={{ background: 'var(--accent)', color: 'var(--accent-fg)' }}
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
-            Log Payment
+            {isIncoming ? 'Log Payout' : 'Log Payment'}
           </motion.button>
 
           <motion.button

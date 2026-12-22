@@ -1,3 +1,5 @@
+import { WorkspaceMode } from '../types';
+
 export type UserRole = 'owner' | 'member';
 
 export interface UserAccount {
@@ -7,6 +9,7 @@ export interface UserAccount {
   email: string;
   role: UserRole;
   status: 'active' | 'suspended';
+  defaultMode?: WorkspaceMode;
   passwordHash: string;
   passwordSalt: string;
   createdAt: number;
@@ -15,6 +18,8 @@ export interface UserAccount {
 
 const USERS_KEY = 'octopay_users_v1';
 const SESSION_KEY = 'octopay_session_uid_v1';
+const SESSION_MODE_KEY = 'octopay_session_mode_v1';
+const REMEMBERED_ID_KEY = 'octopay_remembered_id_v1';
 
 function randomHex(bytes = 16): string {
   const arr = new Uint8Array(bytes);
@@ -47,16 +52,57 @@ export function saveUsers(users: UserAccount[]) {
 
 export function getSessionUserId(): string | null {
   try {
-    return localStorage.getItem(SESSION_KEY);
+    return sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
   } catch {
     return null;
   }
 }
 
-export function setSessionUserId(uid: string | null) {
+export function setSessionUserId(uid: string | null, remember = false) {
   try {
-    if (uid) localStorage.setItem(SESSION_KEY, uid);
-    else localStorage.removeItem(SESSION_KEY);
+    if (!uid) {
+      sessionStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_KEY);
+      return;
+    }
+    sessionStorage.setItem(SESSION_KEY, uid);
+    if (remember) {
+      localStorage.setItem(SESSION_KEY, uid);
+    } else {
+      localStorage.removeItem(SESSION_KEY);
+    }
+  } catch {}
+}
+
+export function getRememberedIdentifier(): string {
+  try {
+    return localStorage.getItem(REMEMBERED_ID_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setRememberedIdentifier(id: string | null) {
+  try {
+    if (id) localStorage.setItem(REMEMBERED_ID_KEY, id);
+    else localStorage.removeItem(REMEMBERED_ID_KEY);
+  } catch {}
+}
+
+export function getSessionMode(fallback: WorkspaceMode = 'outgoing'): WorkspaceMode {
+  try {
+    const val = sessionStorage.getItem(SESSION_MODE_KEY) || localStorage.getItem(SESSION_MODE_KEY);
+    if (val === 'incoming' || val === 'outgoing') return val;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function setSessionMode(mode: WorkspaceMode, remember = false) {
+  try {
+    sessionStorage.setItem(SESSION_MODE_KEY, mode);
+    if (remember) localStorage.setItem(SESSION_MODE_KEY, mode);
   } catch {}
 }
 
@@ -73,6 +119,8 @@ export async function registerAccount(params: {
   displayName: string;
   email: string;
   password: string;
+  mode?: WorkspaceMode;
+  remember?: boolean;
 }): Promise<{ ok: true; user: UserAccount } | { ok: false; error: string }> {
   const username = params.username.trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '');
   const displayName = params.displayName.trim() || username;
@@ -111,6 +159,7 @@ export async function registerAccount(params: {
     email,
     role,
     status: 'active',
+    defaultMode: params.mode || 'outgoing',
     passwordHash,
     passwordSalt: salt,
     createdAt: now,
@@ -118,13 +167,18 @@ export async function registerAccount(params: {
   };
 
   saveUsers([...users, newUser]);
-  setSessionUserId(newUser.id);
+  const remember = Boolean(params.remember);
+  setSessionUserId(newUser.id, remember);
+  setSessionMode(newUser.defaultMode || 'outgoing', remember);
+  if (remember) setRememberedIdentifier(username);
+  else setRememberedIdentifier(null);
   return { ok: true, user: newUser };
 }
 
 export async function loginAccount(
   identifier: string,
-  password: string
+  password: string,
+  options?: { remember?: boolean; mode?: WorkspaceMode }
 ): Promise<{ ok: true; user: UserAccount } | { ok: false; error: string }> {
   const idClean = identifier.trim().toLowerCase();
   if (!idClean || !password) {
@@ -145,11 +199,16 @@ export async function loginAccount(
     return { ok: false, error: 'Incorrect password.' };
   }
 
+  const chosenMode = options?.mode || user.defaultMode || 'outgoing';
+  const remember = Boolean(options?.remember);
   const updated = users.map((u) =>
-    u.id === user.id ? { ...u, lastLoginAt: Date.now() } : u
+    u.id === user.id ? { ...u, lastLoginAt: Date.now(), defaultMode: chosenMode } : u
   );
   saveUsers(updated);
-  setSessionUserId(user.id);
+  setSessionUserId(user.id, remember);
+  setSessionMode(chosenMode, remember);
+  if (remember) setRememberedIdentifier(user.username);
+  else setRememberedIdentifier(null);
   const freshUser = updated.find((u) => u.id === user.id)!;
   return { ok: true, user: freshUser };
 }

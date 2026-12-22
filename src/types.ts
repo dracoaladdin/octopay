@@ -2,6 +2,8 @@ export type PaymentMethod = 'cashapp' | 'roblox' | 'other';
 
 export type CurrencyType = 'usd' | 'robux';
 
+export type WorkspaceMode = 'outgoing' | 'incoming';
+
 export interface ShareEntry {
   id: string;
   name: string;
@@ -23,6 +25,7 @@ export interface Payment {
   projectId?: string;
   method: PaymentMethod;
   currency: CurrencyType;
+  direction?: WorkspaceMode; // 'outgoing' (sending out) | 'incoming' (getting paid); defaults to 'outgoing'
   amount: number; // USD amount if currency === 'usd', or Robux amount if currency === 'robux'
   date: string; // YYYY-MM-DD
   shares: ShareEntry[];
